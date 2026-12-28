@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated as A, Literal as L
 
+# TODO @dangotbanned: fix the circular definition properly
+from mosaic_spec._gen._typing import TransformField as TransformField  # ruff: ignore[typing-only-first-party-import, useless-import-alias]
 from mosaic_spec._typing_compat import Required, TypeAliasType, TypedDict
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from mosaic_spec._gen._typing import TransformField
     from mosaic_spec._gen.params import ParamRef
 
 
