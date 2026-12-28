@@ -11,7 +11,8 @@ const OPTIONS_ONLY_MARKS = new Set([
 
 const TIMESTAMPTZ_TYPES = new Set([
   'TIMESTAMPTZ',
-  'TIMESTAMP WITH TIME ZONE'
+  'TIMESTAMP WITH TIME ZONE',
+  'TIMESTAMPTZ_NS'
 ]);
 
 const SELECT_TRANSFORMS = new Map(
@@ -24,12 +25,16 @@ const SELECT_TRANSFORMS = new Map(
     ['minY', Plot.selectMinY],
     ['nearest', Plot.pointer],
     ['nearestX', Plot.pointerX],
-    ['nearestXY', Plot.pointerY]
+    ['nearestY', Plot.pointerY]
   ])
 );
 
 // construct Plot output
 // see https://github.com/observablehq/plot
+/**
+ * @param {import('./plot.js').Plot} plot
+ * @returns {Promise<(SVGSVGElement | HTMLElement) & Plot.Plot>}
+ */
 export async function plotRenderer(plot) {
   const spec = { marks: [] };
   const symbols = [];

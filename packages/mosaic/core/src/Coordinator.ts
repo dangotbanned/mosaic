@@ -5,11 +5,10 @@ import { voidLogger } from './util/void-logger.js';
 import { QueryManager, Priority } from './QueryManager.js';
 import { type Selection } from './Selection.js';
 import { type Cache, type Logger, type QueryType } from './types.js';
-import { type QueryResult } from './util/query-result.js';
 import { type MosaicClient } from './MosaicClient.js';
 import { type SelectionClause } from './clause/index.js';
-import { MaybeArray } from '@uwdata/mosaic-sql';
 import { type ExtractionOptions, Table } from '@uwdata/flechette';
+import { MaybeArray, type SQLCodeGenerator } from '@uwdata/mosaic-sql';
 import { QueryError } from './util/query-error.js';
 
 interface FilterGroupEntry {
@@ -50,6 +49,10 @@ export class Coordinator {
   public clients = new Set<MosaicClient>;
   public filterGroups = new Map<Selection, FilterGroupEntry>;
   protected _logger: Logger = voidLogger();
+  private lastUpdate = new WeakMap<MosaicClient, Promise<unknown>>();
+  private connections = new WeakMap<MosaicClient, Set<Promise<unknown>>>();
+  /** How many selection updates a client may have in flight. */
+  public maxPendingUpdates: number;
 
   /**
    * @param db Database connector. Defaults to a REST connection.
@@ -59,8 +62,13 @@ export class Coordinator {
    * @param options.cache Boolean flag to enable/disable query caching, or a
    *  custom cache object.
    * @param options.ipc Arrow IPC extraction options.
+   * @param options.timeout Query timeout in milliseconds, measured from when
+   *  a query is sent to the connector. Disabled by default.
    * @param options.consolidate Boolean flag to enable/disable query consolidation.
    * @param options.preagg Options for the Pre-aggregator.
+   * @param options.maxPendingUpdates How many selection updates a client may
+   *  have in flight. Defaults to 1.
+   * @param options.sqlCodegen The SQL code generator for the database of the connector.
    */
   constructor(
     db: Connector = new RestConnector(),
@@ -69,8 +77,11 @@ export class Coordinator {
       manager?: QueryManager;
       cache?: boolean | Cache;
       ipc?: ExtractionOptions;
+      timeout?: number;
       consolidate?: boolean;
       preagg?: PreAggregateOptions;
+      maxPendingUpdates?: number;
+      sqlCodegen?: SQLCodeGenerator;
     } = {}
   ) {
     const {
@@ -78,21 +89,29 @@ export class Coordinator {
       manager = new QueryManager(),
       cache = true,
       ipc,
+      timeout,
       consolidate = true,
-      preagg = {}
+      preagg = {},
+      maxPendingUpdates = 1,
+      sqlCodegen
     } = options;
+    this.maxPendingUpdates = maxPendingUpdates;
     this.manager = manager;
     this.manager.cache(cache);
     if (ipc) this.manager.ipc(ipc);
+    if (timeout !== undefined) this.manager.timeout(timeout);
     this.manager.consolidate(consolidate);
+    if (sqlCodegen) this.manager.sqlCodegen(sqlCodegen);
+    this.preaggregator = new PreAggregator(this, preagg);
     this.databaseConnector(db);
     this.logger(logger);
     this.clear();
-    this.preaggregator = new PreAggregator(this, preagg);
   }
 
   /**
-   * Clear the coordinator state.
+   * Clear the coordinator state. Pending queries are rejected, and in-flight
+   * queries other than exec queries are aborted. Clearing the cache also
+   * resets the pre-aggregator, forgetting any server-assigned table references.
    * @param options Options object.
    * @param options.clients If true, disconnect all clients.
    * @param options.cache If true, clear the query cache.
@@ -106,20 +125,24 @@ export class Coordinator {
       this.clients?.forEach(client => this.disconnect(client));
       this.clients = new Set;
     }
-    if (cache) this.manager.cache().clear();
+    if (cache) {
+      this.manager.invalidate();
+      this.preaggregator.reset();
+    }
   }
 
   /**
-   * Get or set the database connector.
+   * Get or set the database connector. Replacing the connector forgets
+   * tables materialized through the previous connector.
    * @param db The database connector to use.
    * @returns The current database connector.
    */
   databaseConnector(): Connector | null;
   databaseConnector(db: Connector): Connector;
   databaseConnector(db?: Connector): Connector | null {
-    return db
-      ? this.manager.connector(db)
-      : this.manager.connector();
+    if (!db) return this.manager.connector();
+    if (this.manager.connector() !== db) this.preaggregator.reset();
+    return this.manager.connector(db);
   }
 
   /**
@@ -138,11 +161,12 @@ export class Coordinator {
   // -- Query Management ----
 
   /**
-   * Cancel previously submitted query requests. These queries will be
-   * canceled if they are queued but have not yet been submitted.
+   * Cancel previously submitted query requests, rejecting them. Queries
+   * that are queued or awaiting consolidation are not issued; queries
+   * already sent to the database still run, but their results are dropped.
    * @param requests An array of query result objects, such as those returned by the `query` method.
    */
-  cancel(requests: QueryResult[]) {
+  cancel(requests: Promise<unknown>[]) {
     this.manager.cancel(requests);
   }
 
@@ -151,14 +175,14 @@ export class Coordinator {
    * @param query The query or an array of queries. Each query should be either a Query builder object or a SQL string.
    * @param options An options object.
    * @param options.priority The query priority, defaults to `Priority.Normal`.
-   * @returns A query result promise.
+   * @returns A promise that resolves when the query completes.
    */
   exec(
     query: MaybeArray<QueryType>,
     options: { priority?: number } = {}
-  ): QueryResult {
+  ): Promise<void> {
     const { priority = Priority.Normal } = options;
-    return this.manager.request({ type: 'exec', query }, priority);
+    return this.manager.request({ type: 'exec', query }, priority) as Promise<void>;
   }
 
   /**
@@ -168,6 +192,7 @@ export class Coordinator {
    * @param options An options object.
    * @param options.type The query result format type.
    * @param options.cache If true, cache the query result client-side within the QueryManager.
+   * @param options.consolidate If false, exempt the query from query consolidation.
    * @param options.priority The query priority, defaults to `Priority.Normal`.
    * @returns A query result promise.
    */
@@ -175,16 +200,21 @@ export class Coordinator {
     query: QueryType,
     options: {
       cache?: boolean;
+      consolidate?: boolean;
       priority?: number;
       [key: string]: unknown;
     } = {}
-  ): QueryResult<Table> {
+  ): Promise<Table> {
     const {
       cache = true,
+      consolidate = true,
       priority = Priority.Normal,
       ...otherOptions
     } = options;
-    return this.manager.request({ type: 'arrow', query, cache, options: otherOptions }, priority) as QueryResult<Table>;
+    return this.manager.request(
+      { type: 'arrow', query, cache, consolidate, options: otherOptions },
+      priority
+    ) as Promise<Table>;
   }
 
   /**
@@ -198,15 +228,18 @@ export class Coordinator {
   prefetch(
     query: QueryType,
     options: { [key: string]: unknown } = {}
-  ): QueryResult<Table> {
+  ): Promise<Table> {
     return this.query(query, { ...options, cache: true, priority: Priority.Low });
   }
 
   // -- Client Management ----
 
   /**
-   * Update client data by submitting the given query and returning the()
-   * data (or error) to the client.
+   * Update client data by submitting the given query and returning the
+   * data (or error) to the client. A client receives results in the order
+   * its queries were issued, independent of other clients. If the client
+   * disconnects first, its query is canceled and nothing is delivered, even
+   * if the client reconnects.
    * @param client A Mosaic client.
    * @param query The data query.
    * @param priority The query priority.
@@ -218,28 +251,56 @@ export class Coordinator {
     priority: number = Priority.Normal
   ): Promise<unknown> {
     client.queryPending();
-    return client._pending = this.query(query, { priority })
+    nextTicket(client);
+    const prior = this.lastUpdate.get(client);
+    const connection = this.connections.get(client);
+    const current = () => this.connections.get(client) === connection;
+    const request = this.query(query, { priority });
+    connection?.add(request);
+    // Ordering waits on the prior delivery, not on the prior update: a plot
+    // mark's update resolves only once the plot renders, and the plot will not
+    // render while that same mark has a later query pending.
+    let updated: unknown;
+    const delivery = request
+      .finally(() => connection?.delete(request))
       .then(
-        data => client.queryResult(data).update(),
-        err => {
-          const e = new QueryError(err, query);
+        async data => {
+          await prior;
+          if (!current()) return;
+          updated = client.queryResult(data).update();
+        },
+        async err => {
+          await prior;
+          if (!current()) return;
+          let sql = query;
+          try {
+            sql = this.manager.sql(query);
+          } catch {
+            // the dialect can not express the query, so no SQL was sent
+          }
+          const e = new QueryError(err, sql);
           this._logger?.error(e);
           client.queryError(e);
           return e;
         }
       )
       .catch(err => this._logger?.error(err));
+    const update = delivery
+      .then(e => e ?? updated)
+      .catch(err => this._logger?.error(err));
+    this.lastUpdate.set(client, delivery);
+    return client._pending = update;
   }
 
   /**
    * Issue a query request for a client. If the query is null or undefined,
    * the client is simply updated. Otherwise `updateClient` is called. As a
-   * side effect, this method clears the current preaggregator state.
+   * side effect, this method clears the client's pre-aggregation entry.
    * @param client The client to update.
    * @param query The query to issue.
    */
   requestQuery(client: MosaicClient, query?: QueryType | null): Promise<unknown> {
-    this.preaggregator.clear();
+    this.preaggregator.entries.delete(client);
     return query
       ? this.updateClient(client, query)
       : Promise.resolve(client.update());
@@ -259,6 +320,7 @@ export class Coordinator {
 
     // add client to client set
     clients?.add(client);
+    this.connections.set(client, new Set);
 
     // register coordinator on client instance
     client.coordinator = this;
@@ -279,6 +341,10 @@ export class Coordinator {
     const { clients, filterGroups } = this;
     if (!clients?.has(client)) return;
     clients.delete(client);
+    const requests = this.connections.get(client)!;
+    this.connections.delete(client);
+    this.manager.cancel([...requests]);
+    this.preaggregator.entries.delete(client);
     client.coordinator = null;
 
     const group = filterGroups?.get(client.filterBy!);
@@ -345,51 +411,126 @@ function activateSelection(
   }
 }
 
+const selectionUpdates = new WeakMap<MosaicClient, { inflight: number; dirty: boolean }>();
+const updateTickets = new WeakMap<MosaicClient, number>();
+
+function nextTicket(client: MosaicClient): number {
+  const ticket = (updateTickets.get(client) ?? 0) + 1;
+  updateTickets.set(client, ticket);
+  return ticket;
+}
+
 /**
- * Process an updated selection value, querying filtered data for any
- * associated clients.
+ * Process an updated selection value by updating each associated client.
  * @param mc The Mosaic coordinator.
  * @param selection A selection.
- * @returns A Promise that resolves when the update completes.
  */
-function updateSelection(
-  mc: Coordinator,
-  selection: Selection
-): Promise<PromiseSettledResult<unknown>[]> {
-  const { preaggregator, filterGroups } = mc;
-  const { clients } = filterGroups!.get(selection)!;
+function updateSelection(mc: Coordinator, selection: Selection): void {
+  const { clients } = mc.filterGroups!.get(selection)!;
+  for (const client of clients) {
+    requestSelectionUpdate(mc, selection, client);
+  }
+}
+
+/**
+ * Update a client for the current value of a selection, keeping at most
+ * `maxPendingUpdates` updates in flight. At the limit the request is
+ * deferred, and only the newest selection value is queried once a slot
+ * frees up. A deferred update is not skipped for a cross-filter
+ * source, as the value it missed came from another source.
+ * @param mc The Mosaic coordinator.
+ * @param selection A selection.
+ * @param client A client filtered by the selection.
+ * @param deferred Whether this update was deferred by the limit.
+ */
+function requestSelectionUpdate(mc: Coordinator, selection: Selection, client: MosaicClient, deferred = false): void {
+  let state = selectionUpdates.get(client);
+  if (!state) {
+    state = { inflight: 0, dirty: false };
+    selectionUpdates.set(client, state);
+  }
+  if (state.inflight >= mc.maxPendingUpdates) {
+    const { active } = selection;
+    if (!active || !selection.skip(client, active)) state.dirty = true;
+    return;
+  }
+  state.inflight += 1;
+  const update = updateClientSelection(mc, selection, client, deferred)
+    .catch(err => mc.logger().error(err))
+    .finally(() => {
+      state.inflight -= 1;
+      if (state.dirty) {
+        state.dirty = false;
+        if (mc.filterGroups.get(selection)?.clients.has(client)) {
+          requestSelectionUpdate(mc, selection, client, true);
+        }
+      }
+    });
+  if (client.initialized) client._pending = update;
+}
+
+/**
+ * Query filtered data for a client, using pre-aggregation when possible.
+ * @param mc The Mosaic coordinator.
+ * @param selection A selection.
+ * @param client A client filtered by the selection.
+ */
+async function updateClientSelection(mc: Coordinator, selection: Selection, client: MosaicClient, deferred = false): Promise<void> {
+  if (!client.enabled) {
+    await client.requestQuery();
+    return;
+  }
+
+  if (!client.initialized) await client.pending;
+  if (!mc.clients.has(client)) return;
+
+  const { preaggregator } = mc;
   const { active } = selection;
-  return Promise.allSettled(Array.from(clients, async (client: MosaicClient) => {
-    // if client is not enabled, register a request for later
-    if (!client.enabled) {
-      await client.requestQuery();
-      return;
-    }
+  const info = preaggregator.request(client, selection, active);
+  const resetGeneration = preaggregator.resetGeneration;
+  let waited = false;
 
-    // if client is initializing, wait for it to complete
-    if (!client.initialized) await client.pending;
+  if (info?.skip) {
+    if (!deferred) return;
+  } else if (info?.result) {
+    // after each await below, a newer update for this client or its
+    // disconnection makes this one moot
+    let ticket = nextTicket(client);
+    const superseded = () => updateTickets.get(client) !== ticket || !mc.clients.has(client);
+    const update = (query: QueryType) => {
+      const pending = mc.updateClient(client, query);
+      ticket = updateTickets.get(client)!;
+      return pending;
+    };
 
-    // check if we can handle selection update via preaggregation
-    const info = preaggregator.request(client, selection, active);
+    // synchronized clients (plot marks) must hold their render for the build
+    client.queryPending();
+    const built = await info.result.then(() => true, () => false);
+    waited = true;
+    if (superseded()) return;
 
-    if (info?.skip) {
-      // skip due to cross-filtering
-      return;
-    }
-
-    if (info?.result) {  
-      // generate and issue preaggregate update query
-      const query = info.query(active);
-      const result = await mc.updateClient(client, query);
+    // a reset() during the wait bumps the generation and invalidates info
+    if (built && preaggregator.resetGeneration === resetGeneration) {
+      const table = info.table;
+      const result = await update(info.query(active));
       if (!(result instanceof QueryError)) return;
-      // if preaggregate update fails, fall through to standard query
-      // this safeguards against potential preagg bugs
+      if (superseded()) return;
+      // the server may have dropped the table; recover() rebuilds it
+      // when the error names that table, then we retry once
+      const recovered = await preaggregator.recover(client, info, table, result.cause);
+      if (superseded()) return;
+      if (recovered && preaggregator.entries.get(client) === info) {
+        const retried = await update(info.query(active));
+        if (!(retried instanceof QueryError)) return;
+        if (superseded()) return;
+      }
     }
+    // a failed build or select degrades to the standard query rather than an error
+  }
 
-    // generate and issue standard query
-    const filter = selection.predicate(client);
-    // skip due to cross-filtering
-    if (!filter) return; 
-    await mc.updateClient(client, client.query(filter)!);
-  }));
+  // a client that became the active source while it waited still owes a
+  // result for the update it waited on, so it must not skip itself
+  const filter = selection.predicate(client, deferred || waited);
+  if (!filter) return;
+  await mc.updateClient(client, client.query(filter)!);
 }

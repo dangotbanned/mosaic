@@ -117,8 +117,7 @@ function concat(a, b) {
 }
 
 function linePoints(fit) {
-   
-  const { x0 = [], x1 = [], xm, intercept, slope, n, ssx, ssy, ...rest } = fit.columns;
+  const { x0 = [], x1 = [], xm: _xm, intercept, slope, n: _n, ssx: _ssx, ssy: _ssy, ...rest } = fit.columns;
   const predict = (x, i) => intercept[i] + x * slope[i];
   const x = concat(x0, x1);
   const y = concat(x0.map(predict), x1.map(predict));
@@ -128,7 +127,7 @@ function linePoints(fit) {
   return { numRows: x.length, columns: { x, y, ...rest } };
 }
 
-function areaPoints(fit, ci, precision, width) {
+export function areaPoints(fit, ci, precision, width) {
   const len = fit.numRows;
   const { x0, x1, xm, intercept, slope, n, ssx, ssy, ...rest } = fit.columns;
   const other = Object.keys(rest);
@@ -137,7 +136,10 @@ function areaPoints(fit, ci, precision, width) {
 
   for (let i = 0; i < len; ++i) {
     const pp = precision * (x1[i] - x0[i]) / width;
-    const t_sy = qt((1 - ci) / 2, n[i] - 2) * Math.sqrt(ssy[i] / (n[i] - 2));
+    // ssy is the total sum of squares; the standard error of the fit uses
+    // the residual sum of squares, as in Observable Plot's linearRegression.
+    const sse = Math.max(0, ssy[i] - slope[i] ** 2 * ssx[i]);
+    const t_sy = qt((1 - ci) / 2, n[i] - 2) * Math.sqrt(sse / (n[i] - 2));
     range(x0[i], x1[i] - pp / 2, pp).concat(x1[i]).forEach(x => {
       const y = intercept[i] + x * slope[i];
       const ye = t_sy * Math.sqrt(1 / n[i] + (x - xm[i]) ** 2 / ssx[i]);

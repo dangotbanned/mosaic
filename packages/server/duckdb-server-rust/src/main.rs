@@ -8,6 +8,7 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::app::DEFAULT_CONNECTION_POOL_SIZE;
 use crate::app::DEFAULT_DB_PATH;
+use crate::db::DEFAULT_PREAGG_SCHEMA;
 
 mod app;
 mod db;
@@ -33,6 +34,10 @@ struct Args {
     /// Max connection pool size
     #[arg(long, default_value_t = DEFAULT_CONNECTION_POOL_SIZE)]
     connection_pool_size: u32,
+
+    /// Schema in which to create pre-aggregated tables
+    #[arg(long, default_value = DEFAULT_PREAGG_SCHEMA)]
+    preagg_schema: String,
 }
 
 #[tokio::main]
@@ -52,7 +57,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!("Creating database in '{}'", args.database);
 
     // App setup
-    let app = app::app(Some(&args.database), Some(args.connection_pool_size))?;
+    let app = app::app(
+        Some(&args.database),
+        Some(args.connection_pool_size),
+        Some(&args.preagg_schema),
+    )?;
 
     let config = https::configure().await?;
 
@@ -61,13 +70,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut listenfd = ListenFd::from_env();
     let listener = match listenfd.take_tcp_listener(0)? {
         // if we are given a tcp listener on listen fd 0, we use that one
-        Some(listener) => {
-            listener.set_nonblocking(true)?;
-            listener
-        }
+        Some(listener) => listener,
         // otherwise fall back to local listening
         None => TcpListener::bind(addr)?,
     };
+    listener.set_nonblocking(true)?;
 
     // Run the server
     match config {

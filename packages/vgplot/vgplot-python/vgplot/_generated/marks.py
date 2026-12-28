@@ -1,4 +1,4 @@
-# DO NOT EDIT. Generated from the Mosaic JSON schema by bin/generate-python-api.js.
+# DO NOT EDIT. Generated from the Mosaic JSON schema by scripts/generate-python-api.ts.
 # Regenerate with: pnpm run generate:python-api
 
 from __future__ import annotations
@@ -955,7 +955,6 @@ def circle(
     stroke_miterlimit: ChannelValue | UNSET = UNSET,
     stroke_opacity: ChannelValue | UNSET = UNSET,
     stroke_width: ChannelValue | UNSET = UNSET,
-    symbol: ChannelValue | UNSET = UNSET,
     target: ChannelValue | UNSET = UNSET,
     tip: ChannelValue | UNSET = UNSET,
     title: ChannelValue | UNSET = UNSET,
@@ -2237,7 +2236,6 @@ def hexagon(
     stroke_miterlimit: ChannelValue | UNSET = UNSET,
     stroke_opacity: ChannelValue | UNSET = UNSET,
     stroke_width: ChannelValue | UNSET = UNSET,
-    symbol: ChannelValue | UNSET = UNSET,
     target: ChannelValue | UNSET = UNSET,
     tip: ChannelValue | UNSET = UNSET,
     title: ChannelValue | UNSET = UNSET,
@@ -3171,8 +3169,8 @@ def rule_y(
     href: ChannelValue | UNSET = UNSET,
     image_filter: ChannelValue | UNSET = UNSET,
     inset: ChannelValue | UNSET = UNSET,
-    inset_bottom: ChannelValue | UNSET = UNSET,
-    inset_top: ChannelValue | UNSET = UNSET,
+    inset_left: ChannelValue | UNSET = UNSET,
+    inset_right: ChannelValue | UNSET = UNSET,
     interval: ChannelValue | UNSET = UNSET,
     margin: ChannelValue | UNSET = UNSET,
     margin_bottom: ChannelValue | UNSET = UNSET,
@@ -3203,9 +3201,9 @@ def rule_y(
     tip: ChannelValue | UNSET = UNSET,
     title: ChannelValue | UNSET = UNSET,
     x: ChannelValue | UNSET = UNSET,
+    x1: ChannelValue | UNSET = UNSET,
+    x2: ChannelValue | UNSET = UNSET,
     y: ChannelValue | UNSET = UNSET,
-    y1: ChannelValue | UNSET = UNSET,
-    y2: ChannelValue | UNSET = UNSET,
     **options: Any,
 ) -> Mark:
     """The ruleY mark."""

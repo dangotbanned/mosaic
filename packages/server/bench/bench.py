@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.11"
 # ///
 """
 Mosaic Server Benchmark
@@ -123,7 +123,7 @@ BENCHMARKS: list[tuple[str, str, str]] = [
 # ---------------------------------------------------------------------------
 
 
-def http_post(host: str, port: int, payload: dict) -> bytes:
+def http_post(host: str, port: int, payload: dict[str, str]) -> bytes:
     body = json.dumps(payload).encode()
     conn = http.client.HTTPConnection(host, port, timeout=30)
     try:
@@ -230,7 +230,7 @@ def wait_for_server(host: str, port: int, timeout: int = 30) -> bool:
     return False
 
 
-def stop_server(proc: subprocess.Popen) -> None:
+def stop_server(proc: subprocess.Popen[bytes]) -> None:
     if proc.poll() is None:
         proc.terminate()
         try:
@@ -240,7 +240,7 @@ def stop_server(proc: subprocess.Popen) -> None:
             proc.wait()
 
 
-def build_and_start_rust(port: int) -> subprocess.Popen | None:
+def build_and_start_rust(port: int) -> subprocess.Popen[bytes] | None:
     rust_dir = SERVER_DIR / "duckdb-server-rust"
     print("  Building Rust server (release) ...")
     result = subprocess.run(
@@ -254,20 +254,16 @@ def build_and_start_rust(port: int) -> subprocess.Popen | None:
         print(f"  Build failed:\n{result.stderr}")
         return None
 
-    binary = rust_dir / "target" / "release" / "duckdb-server"
-    if not binary.exists():
-        print(f"  ERROR: Binary not found at {binary}")
-        return None
-
     print("  Starting Rust server ...")
     return subprocess.Popen(
-        [str(binary), "--port", str(port)],
+        ["cargo", "run", "--release", "--", "--port", str(port)],
+        cwd=rust_dir,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
 
 
-def build_and_start_go(port: int) -> subprocess.Popen | None:
+def build_and_start_go(port: int) -> subprocess.Popen[bytes] | None:
     go_dir = SERVER_DIR / "duckdb-server-go"
     print("  Building Go server ...")
     result = subprocess.run(
@@ -289,20 +285,18 @@ def build_and_start_go(port: int) -> subprocess.Popen | None:
     )
 
 
-def build_and_start_python(port: int) -> subprocess.Popen | None:
+def build_and_start_python(port: int) -> subprocess.Popen[bytes] | None:
     py_dir = SERVER_DIR / "duckdb-server"
-    if port != 3000:  # ruff: ignore[magic-value-comparison]
-        print("  WARNING: Python server does not support custom ports, using 3000")
     print("  Starting Python server ...")
     return subprocess.Popen(
-        ["uv", "run", "duckdb-server"],
+        ["uv", "run", "duckdb-server", "--no-http2", "--port", f"{port}"],
         cwd=py_dir,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
 
 
-def build_and_start_node(port: int) -> subprocess.Popen | None:
+def build_and_start_node(port: int) -> subprocess.Popen[bytes] | None:
     node_dir = SERVER_DIR / "duckdb"
     print("  Installing Node dependencies ...")
     result = subprocess.run(
@@ -452,7 +446,9 @@ def main() -> None:
     if args.iterations < 1:
         parser.error("--iterations must be >= 1")
 
-    host = "localhost"
+    # NOTE: rust/python are initialized with `"127.0.0.1"`
+    # They accept `"localhost"`, but it adds 2000ms per request (1-40ms)
+    host = "127.0.0.1"
     port = args.port
 
     servers = (

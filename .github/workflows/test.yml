@@ -20,31 +20,50 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Setup pnpm
+      - &setup-pnpm
+        name: Setup pnpm
         uses: pnpm/action-setup@v6
 
-      - name: Setup node
+      - &setup-node
+        name: Setup node
         uses: actions/setup-node@v7
         with:
           node-version: "22.x"
           cache: "pnpm"
-          cache-dependency-path: |
-            pnpm-lock.yaml
+          cache-dependency-path: pnpm-lock.yaml
 
-      - name: Install Node dependencies
+      - &install-dependencies
+        name: Install Node dependencies
         run: pnpm install --frozen-lockfile
 
       - run: pnpm run lint
       - run: pnpm run build
       - run: pnpm run test
 
-      - uses: astral-sh/setup-uv@v7
+  docs:
+    name: Check docs and generated files
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Resolve the uv cache key before pnpm creates thousands of paths under node_modules.
+      - &setup-uv
+        uses: astral-sh/setup-uv@v7
         with:
           version: ">=0.12.0"
           enable-cache: true
           cache-dependency-glob: |
             uv.lock
             **/pyproject.toml
+
+      - *setup-pnpm
+      - *setup-node
+      - *install-dependencies
+
+      - run: pnpm run build
+      - run: pnpm run docs:build
 
       - name: Verify generated spec outputs do not change
         run: |
@@ -56,30 +75,55 @@ jobs:
           pnpm run generate:python-api
           git diff --exit-code -- packages/vgplot/vgplot-python/vgplot/_generated packages/vgplot/spec/src/generated
 
+  clickhouse:
+    name: Test with ClickHouse
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - *setup-pnpm
+      - *setup-node
+      - *install-dependencies
+
+      - run: pnpm run build
+
+      - name: Install ClickHouse Local
+        env:
+          CLICKHOUSE_VERSION: "26.11"
+        run: |
+          container=$(docker create "clickhouse/clickhouse-server:$CLICKHOUSE_VERSION")
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          docker cp "$container:/usr/bin/clickhouse" /tmp/clickhouse
+          docker rm "$container"
+          trap - EXIT
+          chmod +x /tmp/clickhouse
+
+      - name: Test with ClickHouse Local
+        run: pnpm --filter @uwdata/mosaic-sql test:clickhouse
+        env:
+          CLICKHOUSE_BIN: /tmp/clickhouse
+
+      - name: Test gallery examples with ClickHouse
+        run: pnpm --filter @uwdata/mosaic-spec test:clickhouse
+        env:
+          CLICKHOUSE_BIN: /tmp/clickhouse
+
   browser:
     name: Test in Browser
 
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --user 1001
 
     steps:
       - uses: actions/checkout@v7
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: Setup node
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22.x"
-          cache: "pnpm"
-          cache-dependency-path: |
-            pnpm-lock.yaml
-
-      - name: Install Node dependencies
-        run: pnpm install --frozen-lockfile
+      - *setup-pnpm
+      - *setup-node
+      - *install-dependencies
 
       - run: pnpm run build
       - run: pnpm -F @uwdata/mosaic-spec test:visual
@@ -101,18 +145,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v7
-        with:
-          version: ">=0.12.0"
-          enable-cache: true
-          cache-dependency-glob: |
-            uv.lock
-            **/pyproject.toml
+      - *setup-uv
 
       - name: Format and lint
         run: |
           uv run ruff check
           uv run ruff format --check
+
+      - name: Type check
+        run: uv run --all-packages --all-groups ty check
 
       - name: Build server
         run: uv build --package duckdb-server
@@ -122,8 +163,7 @@ jobs:
           cd packages/server/duckdb-server
 
           uv build
-          uv run --group dev ty check
-          uv run --group dev pytest --cov-report=term-missing --color=yes --cov=pkg
+          uv run --group dev pytest --color=yes --cov=pkg
 
       - name: Build and test widget
         run: |
@@ -134,7 +174,6 @@ jobs:
           mkdir -p mosaic_widget/static && touch mosaic_widget/static/index.js mosaic_widget/static/index.css
 
           uv build
-          uv run --group test ty check
           uv run --group test pytest --cov-report=term-missing --color=yes --cov=mosaic_widget
 
       - name: Build and test vgplot Python
@@ -142,8 +181,6 @@ jobs:
           cd packages/vgplot/vgplot-python
 
           uv build
-          uv run --group dev ty check
-          uv run --group dev ty check ../../../specs/python
           uv run --group dev pytest --cov-report=term-missing --color=yes --cov=vgplot
 
   rust:
@@ -151,22 +188,31 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    defaults:
+      run:
+        working-directory: ./packages/server/duckdb-server-rust
+
     steps:
       - uses: actions/checkout@v7
       - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1
+        uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          components: clippy, rustfmt
+          rust-src-dir: ./packages/server/duckdb-server-rust
           cache: true
           cache-workspaces: |-
             ./packages/server/duckdb-server-rust
 
+      # rust-cache prunes files but not directories outside cargo profile dirs, so it restores
+      # an empty duckdb-sources tree that makes the libduckdb-sys build script fail with ENOTEMPTY.
+      - name: Remove stale DuckDB sources
+        run: rm -rf target/duckdb-sources
+
       - name: Format
-        run: cargo fmt --manifest-path=./packages/server/duckdb-server-rust/Cargo.toml -- --check
+        run: cargo fmt -- --check
       - name: Clippy
-        run: cargo clippy --manifest-path=./packages/server/duckdb-server-rust/Cargo.toml --all -- -D warnings
+        run: cargo clippy --all -- -D warnings
       - name: Test
-        run: cargo test --manifest-path=./packages/server/duckdb-server-rust/Cargo.toml --verbose
+        run: cargo test --verbose
 
   go:
     name: Test in Go
@@ -179,7 +225,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.25"
+          go-version: "1.27"
           cache-dependency-path: ./packages/server/duckdb-server-go/go.sum
 
       - name: Cache DuckDB extensions

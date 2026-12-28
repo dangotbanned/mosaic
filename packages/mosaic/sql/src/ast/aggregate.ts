@@ -18,6 +18,17 @@ export class AggregateNode extends ExprNode {
   readonly filter: ExprNode | null;
   /** Order by expression for order-sensitive aggregates. */
   readonly order: ExprNode[];
+  /**
+   * The catalog and schema that qualify the function name, outermost
+   * first. Empty for a function called by name alone.
+   */
+  readonly qualifier: string[];
+  /**
+   * Flag to return the intermediate state of the aggregate, not its final
+   * value, written `EXPORT_STATE`. The states of the same aggregate can
+   * later be combined and finalized.
+   */
+  readonly exportState: boolean;
 
   /**
    * Instantiate an aggregate function node.
@@ -26,20 +37,30 @@ export class AggregateNode extends ExprNode {
    * @param distinct The distinct flag.
    * @param filter Filter expression.
    * @param argOrder Order by expression.
+   * @param qualifier The catalog and schema that qualify the function
+   *  name, outermost first.
+   * @param exportState Flag to return the intermediate aggregate state.
    */
   constructor(
     name: string,
     args: ExprNode[],
     distinct: boolean = false,
     filter: ExprNode | null = null,
-    argOrder: OrderByExpr = []
+    argOrder: OrderByExpr = [],
+    qualifier: string[] = [],
+    exportState: boolean = false
   ) {
     super(AGGREGATE);
+    if (distinct && args.length === 0) {
+      throw new Error(`A DISTINCT ${name} aggregate requires an argument; use count() without distinct to count all rows.`);
+    }
     this.name = name;
     this.args = args;
     this.isDistinct = distinct;
     this.filter = filter;
     this.order = nodeList([argOrder]);
+    this.qualifier = qualifier;
+    this.exportState = exportState;
   }
 
   /**
@@ -48,7 +69,7 @@ export class AggregateNode extends ExprNode {
    * @returns A new aggregate node.
    */
   distinct(isDistinct: boolean = true) {
-    return new AggregateNode(this.name, this.args, isDistinct, this.filter, this.order);
+    return new AggregateNode(this.name, this.args, isDistinct, this.filter, this.order, this.qualifier, this.exportState);
   }
 
   /**
@@ -58,7 +79,7 @@ export class AggregateNode extends ExprNode {
    */
   where(filter: ExprNode | string) {
     if (isString(filter)) filter = asVerbatim(filter);
-    return new AggregateNode(this.name, this.args, this.isDistinct, filter, this.order);
+    return new AggregateNode(this.name, this.args, this.isDistinct, filter, this.order, this.qualifier, this.exportState);
   }
 
   /**
@@ -67,7 +88,7 @@ export class AggregateNode extends ExprNode {
    * @returns A new aggregate node.
    */
   argOrder(order: OrderByExpr) {
-    return new AggregateNode(this.name, this.args, this.isDistinct, this.filter, order);
+    return new AggregateNode(this.name, this.args, this.isDistinct, this.filter, order, this.qualifier, this.exportState);
   }
 
   /**
@@ -117,7 +138,8 @@ export function isAggregateFunction(name: string) {
 
 /**
  * An array of known aggregate function names.
- * From https://duckdb.org/docs/sql/functions/aggregates.html.
+ * From https://duckdb.org/docs/sql/functions/aggregates.html, plus
+ * aggregates of the `datasketches` extension.
  */
 export const aggregateNames = [
   'any_value',
@@ -148,6 +170,16 @@ export const aggregateNames = [
   'count_star',
   'covar_pop',
   'covar_samp',
+  'datasketch_cpc',
+  'datasketch_cpc_union',
+  'datasketch_frequent_items',
+  'datasketch_hll',
+  'datasketch_hll_union',
+  'datasketch_kll',
+  'datasketch_quantiles',
+  'datasketch_req',
+  'datasketch_tdigest',
+  'datasketch_theta',
   'entropy',
   'favg',
   'first',
@@ -164,6 +196,7 @@ export const aggregateNames = [
   'last',
   'list',
   'listagg',
+  'lttb',
   'mad',
   'max',
   'max_by',
@@ -195,6 +228,7 @@ export const aggregateNames = [
   'sum',
   'sumkahan',
   'variance',
+  'variant_group_object',
   'var_pop',
   'var_samp',
   'weighted_avg'

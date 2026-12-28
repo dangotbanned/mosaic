@@ -8,13 +8,13 @@ import { isArray, isParamLike, isString } from '../util/type-check.js';
 import { isColumnRef } from './column-ref.js';
 import { FromClauseNode, FromNode } from './from.js';
 import { ExprNode, SQLNode, isNode } from './node.js';
+import { PivotColumnNode } from './pivot.js';
 import { SampleClauseNode } from './sample.js';
 import { SelectClauseNode } from './select.js';
 import { isTableRef, TableRefNode } from './table-ref.js';
 import { VerbatimNode } from './verbatim.js';
 import { WindowClauseNode, type WindowDefNode } from './window.js';
 import { WithClauseNode } from './with.js';
-import { deepClone } from '../visit/clone.js';
 
 export type PivotSource = string | string[] | SQLNode;
 
@@ -269,8 +269,11 @@ export class Query extends ExprNode {
 export class PivotQuery extends Query {
   /** The relation to pivot. */
   readonly source: SQLNode;
-  /** The expressions whose values determine pivot output columns. */
-  _on: ExprNode[] = [];
+  /**
+   * The expressions whose values determine pivot output columns. A pivot
+   * column node is an expression with its own values: `expr IN (values)`.
+   */
+  _on: (ExprNode | PivotColumnNode)[] = [];
   /** The literal values that constrain and order pivot output columns. */
   _in: ExprNode[] = [];
   /** The aggregate expressions used to populate pivot output cells. */
@@ -292,7 +295,9 @@ export class PivotQuery extends Query {
    * @param expr Expressions to add.
    */
   on(...expr: PivotOnExpr[]): this {
-    this._on = this._on.concat(nodeList(expr));
+    this._on = this._on.concat(
+      expr.flat().map(e => e instanceof PivotColumnNode ? e : asNode(e))
+    );
     return this;
   }
 
@@ -393,6 +398,7 @@ export class SelectQuery extends Query {
   _window: WindowClauseNode[] = [];
   _qualify: ExprNode[] = [];
   _distinct: boolean = false;
+  _distinctOn: ExprNode[] = [];
 
   /**
    * Instantiate a new select query.
@@ -454,6 +460,25 @@ export class SelectQuery extends Query {
   }
 
   /**
+   * Add DISTINCT ON expressions. These expressions take precedence over
+   * any *distinct* flag value.
+   * @param expr Expressions to add.
+   */
+  distinctOn(...expr: GroupByExpr[]): this {
+    this._distinctOn = this._distinctOn.concat(nodeList(expr));
+    return this;
+  }
+
+  /**
+   * Set DISTINCT ON expressions, replacing any prior expressions.
+   * @param expr Expressions to add.
+   */
+  setDistinctOn(...expr: GroupByExpr[]): this {
+    this._distinctOn = [];
+    return this.distinctOn(...expr);
+  }
+
+  /**
    * Add table FROM expressions.
    * @param expr Expressions to add.
    */
@@ -496,7 +521,7 @@ export class SelectQuery extends Query {
   sample(
     value?: number | SampleClauseNode | null,
     method?: SampleMethod,
-    seed?: number
+    seed?: number | bigint
   ): this {
     let clause;
     if (typeof value === 'number') {

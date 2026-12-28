@@ -57,6 +57,11 @@ export class Toggle {
     return clausePoints(fields, value, opt);
   }
 
+  /**
+   * @param {*} svg
+   * @param {string} [selector]
+   * @param {(target: any) => any[]} [accessor]
+   */
   init(svg, selector, accessor) {
     const { mark, as, selection } = this;
     const columns = mark.data && 'columns' in mark.data ? mark.data.columns : {};
@@ -75,6 +80,7 @@ export class Toggle {
         if ((evt.shiftKey || evt.metaKey) && state?.length) {
           value = state.filter(s => neq(s, point));
           if (value.length === state.length) value.push(point);
+          if (value.length === 0) value = null;
         } else if (state?.length === 1 && !neq(state[0], point)) {
           value = null;
         } else {

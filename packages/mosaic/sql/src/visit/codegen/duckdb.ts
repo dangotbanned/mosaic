@@ -1,67 +1,46 @@
-import {
-  SQLNode,
-  ExprNode,
+import type {
   AggregateNode,
-  BetweenOpNode,
-  NotBetweenOpNode,
-  BinaryOpNode,
-  CaseNode,
-  WhenNode,
+  ArrayTypeNode,
   CastNode,
   CollateNode,
-  ColumnParamNode,
-  ColumnRefNode,
+  ColumnsNode,
   CreateQuery,
   CreateSchemaQuery,
-  FragmentNode,
-  FromClauseNode,
-  FunctionNode,
-  InOpNode,
-  IntervalNode,
-  JoinNode,
-  ListNode,
-  LiteralNode,
-  LogicalOpNode,
-  OrderByNode,
-  ParamNode,
+  ExprNode,
+  FieldNode,
+  LambdaNode,
+  LambdaVarNode,
+  NamedArgNode,
   PivotQuery,
-  Query,
-  DescribeQuery,
-  SelectQuery,
-  SetOperation,
+  PlaceholderNode,
+  PositionalRefNode,
+  QuantifiedOpNode,
   SampleClauseNode,
-  SelectClauseNode,
-  ScalarSubqueryNode,
-  TableRefNode,
-  TupleNode,
-  UnaryOpNode,
-  UnaryPostfixOpNode,
+  SliceNode,
+  SubscriptNode,
+  TypeFieldNode,
+  TypeNode,
   UnnestNode,
-  ValuesNode,
-  VerbatimNode,
-  WindowNode,
-  WindowClauseNode,
-  WindowDefNode,
-  WindowFunctionNode,
-  WindowFrameNode,
-  WindowFrameExprNode,
-  WithClauseNode,
-  isNode,
-  isQuery,
-  isTableRef
+  UnpackNode,
+  WindowFunctionNode
 } from '../../ast/index.js';
-import { quoteIdentifier } from '../../util/string.js';
-import { literalToSQL } from '../../ast/literal.js';
-import { SQLCodeGenerator } from './sql.js';
-import { CURRENT_ROW, FOLLOWING, PRECEDING, UNBOUNDED } from '../../ast/window-frame.js';
-import { WINDOW_EXTENT_EXPR } from '../../constants.js';
+import { ARRAY_TYPE, COLUMN_PARAM, COLUMN_REF, FIELD, FUNCTION, LAMBDA_VAR, LIST, PLACEHOLDER, POSITIONAL_REF, SLICE, SUBSCRIPT, TYPE, TYPE_FIELD } from '../../constants.js';
+import { CALLABLE_ARGUMENT_COUNTS, NON_TYPE_KEYWORDS, RESERVED_KEYWORDS, TYPE_NAME_KEYWORDS, UNCALLABLE_KEYWORDS } from '../../util/keywords.js';
+import { quoteIdentifier, quoteIfNeeded } from '../../util/string.js';
+import { SQLDialectCodeGenerator, isQuery } from './dialect.js';
+import type { SQLCodeGenerator } from './sql.js';
+import type { ColumnDescription, JSType } from '../../types.js';
 
 /**
  * DuckDB SQL dialect visitor for converting AST nodes to DuckDB-compatible SQL.
  */
-export class DuckDBCodeGenerator extends SQLCodeGenerator {
+export class DuckDBCodeGenerator extends SQLDialectCodeGenerator {
+  protected dateTimeToSQL(timestamp: number): string {
+    return `epoch_ms(${timestamp})`;
+  }
+
   visitAggregate(node: AggregateNode): string {
-    const { name, args, isDistinct, filter, order } = node;
+    const { name, args, isDistinct, filter, order, qualifier, exportState } = node;
     const arg = [
       isDistinct ? 'DISTINCT' : '',
       args?.length ? this.mapToString(args).join(', ')
@@ -70,46 +49,62 @@ export class DuckDBCodeGenerator extends SQLCodeGenerator {
       order.length ? `ORDER BY ${this.mapToString(order).join(', ')}` : ''
     ].filter(x => x).join(' ');
     const filt = filter ? ` FILTER (WHERE ${this.toString(filter)})` : '';
-    return `${name}(${arg})${filt}`;
-  }
-
-  visitBetween(node: BetweenOpNode): string {
-    return betweenToString(this, node, 'BETWEEN');
-  }
-
-  visitBinary(node: BinaryOpNode): string {
-    const { left, right, op } = node;
-    return `(${this.toString(left)} ${op} ${this.toString(right)})`;
-  }
-
-  visitCase(node: CaseNode): string {
-    const { expr, _when, _else } = node;
-    return 'CASE '
-      + (expr ? `${this.toString(expr)} ` : '')
-      + this.mapToString(_when).join(' ')
-      + (_else ? ` ELSE ${this.toString(_else)}` : '')
-      + ' END';
+    const state = exportState ? ' EXPORT_STATE' : '';
+    return `${this.functionName(name, args?.length ?? 0, qualifier)}(${arg})${filt}${state}`;
   }
 
   visitCast(node: CastNode): string {
-    const { expr, cast } = node;
-    return `(${this.toString(expr)})::${cast}`;
+    const { expr, cast, isTry } = node;
+    const type = typeof cast === 'string' ? cast : this.toString(cast);
+    return isTry
+      ? `TRY_CAST(${this.toString(expr)} AS ${type})`
+      : `(${this.toString(expr)})::${type}`;
+  }
+
+  visitType(node: TypeNode): string {
+    const { name, args } = node;
+    const last = name.length - 1;
+    // UNION(a T) and TUPLE(T, U) are syntax, though as names they need quotes
+    const syntax = last === 0
+      && NESTED_TYPES.has(name[0].toUpperCase())
+      && args.some(arg => TYPE_ARGUMENTS.has(arg.type));
+    const names = name.map((part, i) => {
+      return syntax || MULTI_WORD_TYPES.has(part.toUpperCase()) ? part
+        : quoteIfNeeded(part, i < last ? isQualifierKeyword : word => NON_TYPE_KEYWORDS.has(word));
+    });
+    const type = names.join('.');
+    return args.length ? `${type}(${this.mapToString(args).join(', ')})` : type;
+  }
+
+  visitTypeField(node: TypeFieldNode): string {
+    const { name, dataType } = node;
+    return `${quoteIdentifier(name)} ${this.toString(dataType)}`;
+  }
+
+  visitArrayType(node: ArrayTypeNode): string {
+    const { element, size } = node;
+    return `${this.toString(element)}[${size ? this.toString(size) : ''}]`;
+  }
+
+  visitField(node: FieldNode): string {
+    const { expr, field } = node;
+    // a field of a field or of a lambda variable reads as a path: x.a.b
+    const target = expr.type === FIELD || expr.type === LAMBDA_VAR
+      ? this.toString(expr)
+      : `(${this.toString(expr)})`;
+    return `${target}.${quoteIdentifier(field)}`;
   }
 
   visitCollate(node: CollateNode): string {
     const { expr, collation } = node;
-    return `${this.toString(expr)} COLLATE ${collation}`;
+    // a collation is one or more names joined by dots, as in NOCASE.NOACCENT
+    const names = collation.split('.').map(name => quoteIfNeeded(name, isQualifierKeyword));
+    return `${this.toString(expr)} COLLATE ${names.join('.')}`;
   }
 
-  visitColumnParam(node: ColumnParamNode): string {
-    return this.visitColumnRef(node);
-  }
-
-  visitColumnRef(node: ColumnRefNode): string {
-    const { column, table } = node;
-    const tref = table ? `${this.toString(table)}.` : '';
-    const id = column === '*' ? '*' : quoteIdentifier(column);
-    return `${tref}${id}`;
+  visitColumns(node: ColumnsNode): string {
+    const { selector, unpack } = node;
+    return `${unpack ? '*' : ''}COLUMNS(${this.toString(selector)})`;
   }
 
   visitCreateQuery(node: CreateQuery): string {
@@ -129,146 +124,27 @@ export class DuckDBCodeGenerator extends SQLCodeGenerator {
       + this.toString(name);
   }
 
-  visitDescribeQuery(node: DescribeQuery): string {
-    const { query } = node;
-    return `DESC ${this.toString(query)}`;
+  visitLambda(node: LambdaNode): string {
+    const { params, body } = node;
+    return `lambda ${params.map(p => quoteIdentifier(p)).join(', ')}: ${this.toString(body)}`;
   }
 
-  visitExpression(node: ExprNode): string {
-    // This method might not be used in practice, but needs to exist for the interface
-    // If we reach here, it might be an error or a generic fallback
-    throw new Error(`Unexpected EXPRESSION node type. Node: ${JSON.stringify(node)}`);
+  visitLambdaVar(node: LambdaVarNode): string {
+    return quoteIdentifier(node.name);
   }
 
-  visitFragment(node: FragmentNode): string {
-    const { spans } = node;
-    return spans.map((span: string | SQLNode) => {
-      return typeof span === 'string' ? span : this.toString(span);
-    }).join('');
-  }
-
-  visitFromClause(node: FromClauseNode): string {
-    const { expr, alias, columnNames, sample } = node;
-    const ref = isQuery(expr) ? `(${this.toString(expr)})` : `${this.toString(expr)}`;
-
-    let from: string;
-    if (alias && (columnNames?.length || !(isTableRef(expr) && expr.name === alias))) {
-      const names = columnNames?.length
-        ? `(${columnNames.map(v => quoteIdentifier(v)).join(', ')})`
-        : '';
-      from = `${ref} AS ${quoteIdentifier(alias)}${names}`;
-    } else {
-      from = `${ref}`;
-    }
-
-    return `${from}${sample ? ` TABLESAMPLE ${this.toString(sample)}` : ''}`;
-  }
-
-  visitFunction(node: FunctionNode): string {
-    const { name, args } = node;
-    return `${name}(${this.mapToString(args).join(', ')})`;
-  }
-
-  visitIn(node: InOpNode): string {
-    const { expr, values } = node;
-    return `(${this.toString(expr)} IN ${this.toString(values)})`;
-  }
-
-  visitInterval(node: IntervalNode): string {
-    const { steps, name } = node;
-    return `INTERVAL ${steps} ${name}`;
-  }
-
-  visitJoinClause(node: JoinNode): string {
-    const { left, right, joinVariant, joinType, condition, using, sample } = node;
-    const variant = joinVariant === 'REGULAR' ? '' : `${joinVariant} `;
-    let type = '';
-    let cond = '';
-
-    if (joinVariant !== 'CROSS') {
-      type = joinType !== 'INNER' ? `${joinType} ` : '';
-      cond = condition ? ` ON ${this.toString(condition)}`
-        : using ? ` USING (${this.mapToString(using).join(', ')})`
-        : '';
-    }
-    const samp = sample ? ` USING SAMPLE ${this.toString(sample)}` : '';
-    return `${this.toString(left)} ${variant}${type}JOIN ${this.toString(right)}${cond}${samp}`;
-  }
-
-  visitList(node: ListNode): string {
-    const { values } = node;
-    return `[${this.mapToString(values).join(', ')}]`;
-  }
-
-  visitLiteral(node: LiteralNode): string {
-    const { value } = node;
-    return literalToSQL(value);
-  }
-
-  visitLogicalOperator(node: LogicalOpNode<ExprNode>): string {
-    const { clauses, op } = node;
-    const c = this.mapToString(clauses);
-    return c.length === 0 ? ''
-      : c.length === 1 ? `${c[0]}`
-      : `(${c.join(` ${op} `)})`;
-  }
-
-  visitNotBetween(node: NotBetweenOpNode): string {
-    return betweenToString(this, node, 'NOT BETWEEN');
-  }
-
-  visitOrderBy(node: OrderByNode): string {
-    const { expr, desc, nullsFirst } = node;
-    const dir = desc ? ' DESC'
-      : desc === false ? ' ASC'
-      : '';
-    const nf = nullsFirst ? ' NULLS FIRST'
-      : nullsFirst === false ? ' NULLS LAST'
-      : '';
-    return `${this.toString(expr)}${dir}${nf}`;
-  }
-
-  visitParam(node: ParamNode): string {
-    const { param } = node;
-    // Get the current value from the parameter and format it as a literal
-    return literalToSQL(param.value);
-  }
-
-  private visitQuery(node: Query, body: string[]): string {
-    const { _with, _orderby, _limitPerc, _limit, _offset } = node;
-
-    const sql: string[] = [];
-
-    // WITH
-    if (_with.length) {
-      sql.push(`WITH ${this.mapToString(_with).join(', ')}`);
-    }
-
-    // QUERY BODY
-    sql.push(...body);
-
-    // ORDER BY
-    if (_orderby.length) {
-      sql.push(`ORDER BY ${this.mapToString(_orderby).join(', ')}`);
-    }
-
-    // LIMIT
-    if (_limit != null) {
-      sql.push(`LIMIT ${this.toString(_limit)}${_limitPerc ? '%' : ''}`);
-    }
-
-    // OFFSET
-    if (_offset != null) {
-      sql.push(`OFFSET ${this.toString(_offset)}`);
-    }
-
-    return sql.join(' ');
+  visitNamedArg(node: NamedArgNode): string {
+    const { name, expr } = node;
+    return `${quoteIdentifier(name)} := ${this.toString(expr)}`;
   }
 
   visitPivotQuery(node: PivotQuery): string {
     const { source, _on, _in, _using, _groupby } = node;
 
-    const ref = isQuery(source) ? `(${this.toString(source)})` : this.toString(source);
+    // a join or a pivot would read on into the clauses of this statement
+    const ref = isQuery(source) || this.isBareJoinOrPivot(source)
+      ? `(${this.toString(source)})`
+      : this.toString(source);
     const sql: string[] = [];
 
     // PIVOT
@@ -286,7 +162,9 @@ export class DuckDBCodeGenerator extends SQLCodeGenerator {
 
     // USING
     if (_using.length) {
-      sql.push(`USING ${this.mapToString(_using).join(', ')}`);
+      // a name is written even if it is that of the column it names
+      const using = _using.map(u => u.alias ? this.namedEntry(u) : this.toString(u.expr));
+      sql.push(`USING ${using.join(', ')}`);
     }
 
     // GROUP BY
@@ -295,6 +173,21 @@ export class DuckDBCodeGenerator extends SQLCodeGenerator {
     }
 
     return this.visitQuery(node, sql);
+  }
+
+  visitPlaceholder(node: PlaceholderNode): string {
+    const { param } = node;
+    // a named parameter is quoted, as its name may be any text
+    return `$${typeof param === 'number' ? param : quoteIdentifier(param)}`;
+  }
+
+  visitPositionalRef(node: PositionalRefNode): string {
+    return `#${node.index}`;
+  }
+
+  visitQuantified(node: QuantifiedOpNode): string {
+    const { op, expr, quantifier, subquery } = node;
+    return `(${this.toString(expr)} ${op} ${quantifier} ${this.toString(subquery)})`;
   }
 
   visitSampleClause(node: SampleClauseNode): string {
@@ -304,93 +197,21 @@ export class DuckDBCodeGenerator extends SQLCodeGenerator {
     return `${m}(${size}${perc ? '%' : ' ROWS'})${s}`;
   }
 
-  visitScalarSubquery(node: ScalarSubqueryNode): string {
-    return `(${this.toString(node.subquery)})`;
+  visitSlice(node: SliceNode): string {
+    const { expr, start, end, step } = node;
+    const a = start ? this.toString(start) : '';
+    const b = end ? this.toString(end) : step ? '-' : '';
+    const c = step ? `:${this.toString(step)}` : '';
+    return `${subscriptTarget(this, expr)}[${a}:${b}${c}]`;
   }
 
-  visitSelectClause(node: SelectClauseNode): string {
-    const { expr, alias } = node;
-
-    return !alias || isColumnRefFor(expr, alias)
-      ? this.toString(expr)
-      : `${this.toString(expr)} AS ${quoteIdentifier(alias)}`;
+  visitSubscript(node: SubscriptNode): string {
+    const { expr, index } = node;
+    return `${subscriptTarget(this, expr)}[${this.toString(index)}]`;
   }
 
-  visitSelectQuery(node: SelectQuery): string {
-    const {
-      _select, _distinct, _from, _sample, _where,
-      _groupby, _having, _window, _qualify
-    } = node;
-
-    const sql: string[] = [];
-
-    // SELECT
-    sql.push(`SELECT${_distinct ? ' DISTINCT' : ''} ${this.mapToString(_select).join(', ')}`);
-
-    // FROM
-    if (_from.length) {
-      sql.push(`FROM ${this.mapToString(_from).join(', ')}`);
-    }
-
-    // SAMPLE
-    if (_sample) {
-      sql.push(`USING SAMPLE ${this.toString(_sample)}`);
-    }
-
-    // WHERE
-    if (_where.length) {
-      const clauses = this.mapToString(_where).filter(x => x).join(' AND ');
-      if (clauses) sql.push(`WHERE ${clauses}`);
-    }
-
-    // GROUP BY
-    if (_groupby.length) {
-      sql.push(`GROUP BY ${this.mapToString(_groupby).join(', ')}`);
-    }
-
-    // HAVING
-    if (_having.length) {
-      const clauses = this.mapToString(_having).filter(x => x).join(' AND ');
-      if (clauses) sql.push(`HAVING ${clauses}`);
-    }
-
-    // WINDOW
-    if (_window.length) {
-      sql.push(`WINDOW ${this.mapToString(_window).join(', ')}`);
-    }
-
-    // QUALIFY
-    if (_qualify.length) {
-      const clauses = this.mapToString(_qualify).filter(x => x).join(' AND ');
-      if (clauses) sql.push(`QUALIFY ${clauses}`);
-    }
-
-    return this.visitQuery(node, sql);
-  }
-
-  visitSetOperation(node: SetOperation): string {
-    const { op, queries } = node;
-    return this.visitQuery(node, [this.mapToString(queries).join(` ${op} `)]);
-  }
-
-  visitTableRef(node: TableRefNode): string {
-    const { table } = node;
-    return table.map((t: string) => quoteIdentifier(t)).join('.');
-  }
-
-  visitTuple(node: TupleNode): string {
-    const { values } = node;
-    return `(${this.mapToString(values).join(', ')})`;
-  }
-
-  visitUnary(node: UnaryOpNode): string {
-    const { expr, op } = node;
-    return `(${op} ${this.toString(expr)})`;
-  }
-
-  visitUnaryPostfix(node: UnaryPostfixOpNode): string {
-    const { expr, op } = node;
-    return `(${this.toString(expr)} ${op})`;
+  visitUnpack(node: UnpackNode): string {
+    return `UNPACK(${this.toString(node.expr)})`;
   }
 
   visitUnnest(node: UnnestNode): string {
@@ -407,106 +228,124 @@ export class DuckDBCodeGenerator extends SQLCodeGenerator {
     return `UNNEST(${args.join(', ')})`;
   }
 
-  visitValues(node: ValuesNode): string {
-    const { values } = node;
-    return `VALUES ${this.mapToString(values).join(', ')}`;
-  }
-
-  visitVerbatim(node: VerbatimNode): string {
-    const { value } = node;
-    return value;
-  }
-
-  visitWhen(node: WhenNode): string {
-    const { when, then } = node;
-    return `WHEN ${this.toString(when)} THEN ${this.toString(then)}`;
-  }
-
-  visitWindow(node: WindowNode): string {
-    const { func, def } = node;
-    return `${this.toString(func)} OVER ${this.toString(def)}`;
-  }
-
-  visitWindowClause(node: WindowClauseNode): string {
-    const { name, def } = node;
-    return `${quoteIdentifier(name)} AS ${this.toString(def)}`;
-  }
-
-  visitWindowDef(node: WindowDefNode): string {
-    const { name, partition, order, framedef } = node;
-    const base = name && quoteIdentifier(name);
-    const def = [
-      base,
-      partition?.length && `PARTITION BY ${this.mapToString(partition).join(', ')}`,
-      order?.length && `ORDER BY ${this.mapToString(order).join(', ')}`,
-      framedef && this.toString(framedef)
-    ].filter(x => x);
-    return base && def.length < 2 ? base : `(${def.join(' ')})`;
-  }
-
-  visitWindowExtentExpr(node: WindowFrameExprNode): string {
-    const { scope, expr } = node;
-    return scope === CURRENT_ROW
-      ? scope
-      : `${isNode(expr) ? this.toString(expr) : (expr ?? UNBOUNDED)} ${scope}`;
-  }
-
-  visitWindowFrame(node: WindowFrameNode): string {
-    const { frameType, exclude, extent } = node;
-    const [prev, next] = isNode(extent)
-      ? extent.value as [unknown, unknown]
-      : extent;
-    const a = formatFrameExpr(this, prev, PRECEDING);
-    const b = formatFrameExpr(this, next, FOLLOWING);
-    return `${frameType} BETWEEN ${a} AND ${b}${exclude ? ` ${exclude}` : ''}`;
-  }
-
   visitWindowFunction(node: WindowFunctionNode): string {
-    const { name, args, ignoreNulls, order } = node;
+    const { name, args, ignoreNulls, order, qualifier } = node;
     const arg = [
       this.mapToString(args).join(', '),
       order.length ? `ORDER BY ${this.mapToString(order).join(', ')}` : '',
       ignoreNulls ? 'IGNORE NULLS' : ''
     ].filter(x => x).join(' ');
-    return `${name}(${arg})`;
+    return `${this.functionName(name, args.length, qualifier)}(${arg})`;
   }
 
-  visitWithClause(node: WithClauseNode): string {
-    const { name, query, materialized, columnNames } = node;
-    const aliases = columnNames?.length
-      ? `(${columnNames.map(v => quoteIdentifier(v)).join(', ')})`
-      : '';
-    const mat = materialized === true ? 'MATERIALIZED '
-      : materialized === false ? 'NOT MATERIALIZED '
-      : '';
-    return `${quoteIdentifier(name)}${aliases} AS ${mat}(${this.toString(query)})`;
+  /**
+   * Write the name of a function for a function call. A name that DuckDB
+   * can not read unquoted is put in double quotes: one that is not a plain
+   * identifier, such as an operator, or a keyword that can not begin a
+   * function call, such as "position". The name is one part, so a dot in
+   * it is part of the name. A qualifier gives the catalog and schema,
+   * which are written before the name, as in main.my_macro.
+   * @param name The function name.
+   * @param argCount The number of arguments of the call.
+   * @param qualifier The catalog and schema that qualify the name, if any.
+   */
+  protected functionName(name: string, argCount: number, qualifier: string[] = []): string {
+    const parts = [...qualifier, name];
+    const last = parts.length - 1;
+    return parts.map((part, i) => quoteIfNeeded(part, i < last ? isQualifierKeyword : word => {
+      // SUBSTRING and the like are plain calls only given arguments
+      const counts = CALLABLE_ARGUMENT_COUNTS.get(word);
+      return counts
+        ? argCount < counts[0] || argCount > counts[1]
+        : UNCALLABLE_KEYWORDS.has(word);
+    })).join('.');
+  }
+
+  jsType(type: string): JSType {
+    switch (type) {
+      case '"NULL"':
+        return 'null';
+      case 'BIGINT':
+      case 'HUGEINT':
+      case 'INTEGER':
+      case 'SMALLINT':
+      case 'TINYINT':
+      case 'UBIGINT':
+      case 'UINTEGER':
+      case 'USMALLINT':
+      case 'UTINYINT':
+      case 'DOUBLE':
+      case 'FLOAT':
+      case 'REAL':
+        return 'number';
+      case 'DATE':
+      case 'TIMESTAMP':
+      case 'TIMESTAMPTZ':
+      case 'TIMESTAMP WITH TIME ZONE':
+      case 'TIME':
+      case 'TIMESTAMP_S':
+      case 'TIMESTAMP_MS':
+      case 'TIMESTAMP_NS':
+      case 'TIMESTAMPTZ_NS':
+        return 'date';
+      case 'BOOLEAN':
+        return 'boolean';
+      case 'VARCHAR':
+      case 'UUID':
+      case 'JSON':
+        return 'string';
+      case 'ARRAY':
+      case 'LIST':
+        return 'array';
+      case 'BLOB':
+      case 'STRUCT':
+      case 'MAP':
+      case 'GEOMETRY':
+        return 'object';
+      default:
+        if (type.startsWith('ENUM')) return 'string';
+        if (type.startsWith('DECIMAL')) return 'number';
+        if (type.startsWith('STRUCT') || type.startsWith('MAP')) return 'object';
+        if (type.endsWith(']')) return 'array';
+        throw new Error(`Unsupported type: ${type}`);
+    }
+  }
+
+  normalizeDescribeResult(rows: unknown[]): ColumnDescription[] {
+    return rows as ColumnDescription[];
   }
 }
 
-function isColumnRefFor(expr: unknown, name: string): expr is ColumnRefNode {
-  return expr instanceof ColumnRefNode
-    && expr.table == null
-    && expr.column === name;
+const TYPE_ARGUMENTS = new Set([ARRAY_TYPE, TYPE, TYPE_FIELD]);
+
+const NESTED_TYPES = new Set(['MAP', 'STRUCT', 'TUPLE', 'UNION']);
+
+/** Type names of more than one word, which are written without quotes. */
+const MULTI_WORD_TYPES = new Set([
+  'BIT VARYING',
+  'CHAR VARYING',
+  'CHARACTER VARYING',
+  'DOUBLE PRECISION',
+  'NATIONAL CHAR',
+  'NATIONAL CHAR VARYING',
+  'NATIONAL CHARACTER',
+  'NATIONAL CHARACTER VARYING',
+  'TIME WITH TIME ZONE',
+  'TIME WITHOUT TIME ZONE',
+  'TIMESTAMP WITH TIME ZONE',
+  'TIMESTAMP WITHOUT TIME ZONE'
+]);
+
+/** Indicate if a keyword needs quotes to name a catalog, schema or collation. */
+function isQualifierKeyword(word: string) {
+  return RESERVED_KEYWORDS.has(word) || TYPE_NAME_KEYWORDS.has(word);
 }
 
-function betweenToString(
-  visitor: SQLCodeGenerator,
-  node: BetweenOpNode | NotBetweenOpNode,
-  op: string
-) {
-  const { extent, expr } = node;
-  if (!extent) return '';
-  const [a, b] = visitor.mapToString(extent);
-  return `(${visitor.toString(expr)} ${op} ${a} AND ${b})`;
-}
+const SUBSCRIPTABLE = new Set([COLUMN_PARAM, COLUMN_REF, FIELD, FUNCTION, LAMBDA_VAR, LIST, PLACEHOLDER, POSITIONAL_REF, SLICE, SUBSCRIPT]);
 
-function formatFrameExpr(visitor: SQLCodeGenerator, value: unknown, scope: string) {
-  const x = isNode(value) ? visitor.toString(value) : value;
-  return isNode(value) && value.type === WINDOW_EXTENT_EXPR ? x
-    : x != null && typeof x !== 'number' ? `${x} ${scope}`
-    : x === 0 ? CURRENT_ROW
-    : !(x && Number.isFinite(x)) ? `${UNBOUNDED} ${scope}`
-    : `${Math.abs(x)} ${scope}`;
+function subscriptTarget(visitor: SQLCodeGenerator, expr: ExprNode) {
+  const s = visitor.toString(expr);
+  return SUBSCRIPTABLE.has(expr.type) ? s : `(${s})`;
 }
 
 // Create a default DuckDB visitor instance for convenience

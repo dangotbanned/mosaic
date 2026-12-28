@@ -1,13 +1,15 @@
-import { ExprNode, ScaleOptions, SelectQuery, Query, ExprValue, MaybeArray, FunctionNode, TableRefNode, createSchema, SelectClauseNode, OrderByNode, and, asNode, ceil, collectColumns, createTable, float64, floor, isBetween, int32, mul, round, scaleTransform, sub, rewrite, deepClone } from '@uwdata/mosaic-sql';
-import type { BinMethod, ClauseSource, IntervalMetadata, SelectionClause } from '../clause/index.js';
+import { ColumnNameRefNode, ExprNode, ScaleOptions, SelectQuery, Query, ExprValue, MaybeArray, FunctionNode, TableRefNode, SelectClauseNode, OrderByNode, and, asNode, ceil, collectColumns, float64, floor, isBetween, isInDistinct, int32, literal, mul, round, scaleTransform, sub, rewrite, deepClone } from '@uwdata/mosaic-sql';
+import type { BinMethod, ClauseDimension, ClauseSource, CompositeMetadata, IntervalDimension, IntervalMetadata, SelectionClause } from '../clause/index.js';
 import type { Coordinator } from '../Coordinator.js';
 import type { MosaicClient } from '../MosaicClient.js';
 import type { Selection } from '../Selection.js';
-import { fnv_hash } from '../util/hash.js';
+import { ConnectorError, ConnectorErrorCode } from '../connectors/errors.js';
 import { resolvePositional } from '../util/positional.js';
-import { QueryError } from '../util/query-error.js';
 import { preaggColumns, PreAggColumnsResult } from './preagg-columns.js';
+import { PreAggregateRegistry } from './PreAggregateRegistry.js';
+import { filterTarget, type FilterTarget } from './filter-target.js';
 import { subqueryPushdown } from './subquery-pushdown.js';
+import type { SketchOptions } from './sufficient-statistics.js';
 
 /**
  * Dummy preaggregate info object that indicates a view should be skipped
@@ -16,25 +18,33 @@ import { subqueryPushdown } from './subquery-pushdown.js';
 const Skip = Object.freeze({ skip: true });
 
 export interface PreAggregateOptions {
-  /** Database schema (namespace) in which to write pre-aggregated materialized views (default 'mosaic'). */
-  schema?: string;
   /** Flag to enable or disable the pre-aggregation. This flag can be updated later via the `enabled` property. */
   enabled?: boolean;
+  /**
+   * Approximate distinct count and quantile aggregates using mergeable
+   * sketches from the DuckDB `datasketches` extension (default false). The
+   * extension must already be loaded. Use
+   * `true` to enable both, or an object with `distinct` and `quantile` flags
+   * to enable them individually (unspecified flags default to false). This
+   * setting can be updated later via the `useSketches` property.
+   */
+  useSketches?: boolean | SketchOptions;
 }
 
 type ActivePredicate = (clause?: SelectionClause) => MaybeArray<ExprNode>;
 
 interface ActiveColumnsResult {
-  source: ClauseSource | null;
+  source: ClauseSource;
+  key: string;
   columns?: Record<string, ExprNode>;
   predicate?: ActivePredicate;
 }
 
 interface PreAggregateInfoOptions {
-  table: TableRefNode;
   create: SelectQuery;
   active: ActiveColumnsResult;
   select: SelectQuery;
+  clauses: SelectionClause[];
 }
 
 /**
@@ -47,21 +57,20 @@ interface PreAggregateInfoOptions {
  *
  * Compatible client queries must consist of only groupby dimensions and
  * supported aggregate functions. Compatible selections must contain an active
- * clause that exposes metadata for an interval or point value predicate.
+ * clause that exposes metadata for an interval, point, or composite
+ * value predicate.
  *
- * Materialized views are written to a dedicated schema (namespace) that
- * can be set using the *schema* constructor option. This schema acts as a
- * persistent cache, and materialized view tables may be used across sessions.
- * The `dropSchema` method issues a query to remove *all* tables within this
- * schema. This may be needed if the original tables have updated data, but
- * should be used with care.
+ * Materialized views are built through `preagg` connector requests. The
+ * connector or its server creates and names each table.
  */
 export class PreAggregator {
   public entries: Map<MosaicClient, PreAggregateInfo | typeof Skip | null>;
-  private active: ActiveColumnsResult | null;
+  public readonly registry: PreAggregateRegistry;
+  public resetGeneration = 0;
   private mc: Coordinator;
-  private _schema: string;
+  private active: ActiveColumnsResult | null;
   private _enabled: boolean;
+  private _useSketches: Required<SketchOptions>;
 
   /**
    * Create a new manager of materialized views of pre-aggregated data.
@@ -69,14 +78,15 @@ export class PreAggregator {
    * @param options Pre-aggregation options.
    */
   constructor(coordinator: Coordinator, {
-    schema = 'mosaic',
-    enabled = true
+    enabled = true,
+    useSketches = false
   }: PreAggregateOptions = {}) {
+    this.mc = coordinator;
     this.entries = new Map();
     this.active = null;
-    this.mc = coordinator;
-    this._schema = schema;
     this._enabled = enabled;
+    this._useSketches = sketchOptions(useSketches);
+    this.registry = new PreAggregateRegistry(coordinator.manager);
   }
 
   /**
@@ -102,50 +112,53 @@ export class PreAggregator {
   }
 
   /**
-   * Set the database schema used for pre-aggregated materialized view tables.
-   * Upon changes, any local state is cleared. This method does _not_ drop any
-   * existing materialized views, use `dropSchema` before changing the schema
-   * to also remove existing materalized views in the database.
-   * @param schema The schema name to set.
+   * Set the sketch approximation state of this manager. Selected distinct
+   * count and quantile aggregates are approximated using mergeable sketches
+   * from the DuckDB `datasketches` extension, enabling pre-aggregation for
+   * these otherwise unsupported aggregates. The extension must already be
+   * loaded. Use `true`
+   * or `false` to enable or disable both, or an object with `distinct` and
+   * `quantile` flags (unspecified flags default to false). Upon changes, any
+   * local state is cleared.
+   * @param state The sketch approximation state to set.
    */
-  set schema(schema: string) {
-    if (this._schema !== schema) {
+  set useSketches(state: boolean | SketchOptions) {
+    const next = sketchOptions(state);
+    const prev = this._useSketches;
+    if (prev.distinct !== next.distinct || prev.quantile !== next.quantile) {
       this.clear();
-      this._schema = schema;
+      this._useSketches = next;
     }
   }
 
   /**
-   * Get the database schema used for pre-aggregated materialized view tables.
-   * @returns The current schema name.
+   * Get the sketch approximation state of this manager.
+   * @returns The current sketch approximation state, with a flag for
+   *  each sketchable aggregate type.
    */
-  get schema(): string {
-    return this._schema;
-  }
-
-  /**
-   * Issues a query through the coordinator to drop the current schema for
-   * pre-aggregated materialized views. *All* materialized view tables in the
-   * schema will be removed and local state is cleared. Call this method if
-   * the underlying base tables have been updated, causing materialized view
-   * to become stale and inaccurate. Use this method with care! Once dropped,
-   * the schema will be repopulated by future pre-aggregation requests.
-   * @returns A query result promise.
-   */
-  dropSchema(): Promise<unknown> {
-    this.clear();
-    return this.mc.exec(`DROP SCHEMA IF EXISTS "${this.schema}" CASCADE`);
+  get useSketches(): Readonly<Required<SketchOptions>> {
+    return this._useSketches;
   }
 
   /**
    * Clear the cache of pre-aggregation entries for the current active
    * selection clause. This method does _not_ drop any existing materialized
-   * views. Use `dropSchema` to remove existing materialized view tables from
-   * the database.
+   * views or cancel in-progress builds.
    */
   clear(): void {
     this.entries.clear();
     this.active = null;
+  }
+
+  /**
+   * Calls `clear()` and additionally abandons in-progress builds, forgets
+   * all server-assigned table references, and clears the query cache. Call
+   * before changing credentials or authorization scope on the connector.
+   */
+  reset(): void {
+    this.resetGeneration += 1;
+    this.clear();
+    this.registry.reset();
   }
 
   /**
@@ -164,20 +177,30 @@ export class PreAggregator {
     // if not enabled, do nothing
     if (!this.enabled || activeClause == null) return null;
 
-    const { entries, mc, schema } = this;
+    const { entries } = this;
     const { source } = activeClause;
 
     // if there is no clause source to track, do nothing
     if (!source) return null;
 
+    const key = activeClause.predicate == null ? null : activeColumnsKey(activeClause);
+    const others = selection.remove(source);
+    const entry = entries.get(client);
+
     // if we have cached active columns, check for updates or exit
     if (this.active) {
-      // if the active clause source has changed, clear the state
-      // this cancels outstanding requests and clears the local cache
+      // if the active clause source or its active columns changed, clear the state
+      // this clears the local cache
       // a clear also sets this.active to null
-      if (this.active.source !== source) this.clear();
+      // selections and coordinators may skip intermediate updates, so other
+      // clauses can change without their source ever becoming active here
+      if (
+        this.active.source !== source ||
+        (key != null && this.active.key !== key) ||
+        (entry instanceof PreAggregateInfo && !sameItems(entry.clauses, others.clauses))
+      ) this.clear();
       // if we've seen this source and it has unstable filters, do nothing
-      if (this.active?.source === null) return null;
+      if (this.active && !this.active.predicate) return null;
     }
 
     // the current active columns cache value
@@ -188,21 +211,25 @@ export class PreAggregator {
       // if active clause predicate is null, we can't analyze it
       // return null to backoff to standard client query
       // non-null clauses may come later, so don't set active state
-      if (activeClause.predicate == null) return null;
+      if (key == null) return null;
       // generate active dimension columns to select over
-      // will return an object with null source if it has unstable filters
-      this.active = active = activeColumns(activeClause);
+      // will return an object without a predicate if it has unstable filters
+      this.active = active = activeColumns(activeClause, key);
       // if the active clause has unstable filters, exit now
-      if (active.source === null) return null;
+      if (!active.predicate) return null;
     }
 
     // if we have cached pre-aggregate info, return that
     if (entries.has(client)) {
-      return entries.get(client)!;
+      const cached = entries.get(client)!;
+      if (cached instanceof PreAggregateInfo && !this.isCurrent(cached)) {
+        this.materialize(cached);
+      }
+      return cached;
     }
 
     // get non-active materialized view columns
-    const preaggCols = preaggColumns(client);
+    const preaggCols = preaggColumns(client, this.useSketches);
 
     let info: PreAggregateInfo | typeof Skip | null;
     if (!preaggCols) {
@@ -213,27 +240,84 @@ export class PreAggregator {
       info = Skip;
     } else {
       // generate materialized view table
-      const filter = selection.remove(source).predicate(client);
+      // clients may retain state from their last query call, so probe first
+      const target = filterTarget(client, Object.values(active.columns!));
+      const filter = others.predicate(client);
       const _info = preaggregateInfo(
         client.query(filter) as SelectQuery,
-        active, preaggCols, schema
+        active, preaggCols, target, others.clauses
       );
-      const createQuery = [
-        createSchema(schema),
-        createTable(_info.table, _info.create, { temp: false })
-      ];
-      _info.result = mc.exec(createQuery);
-      // if create query fails, log and mark as failed
-      _info.result.catch((e: Error) => {
-        mc.logger().error(new QueryError(e, createQuery.join(';\n')));
-        _info.result = null; // indicate lack of preagg view
-      });
+      if (!_info || !this.writeSQL(_info)) {
+        entries.set(client, null);
+        return null;
+      }
+      this.materialize(_info);
       info = _info;
     }
 
     entries.set(client, info);
     return info;
   }
+
+  /**
+   * Rebuild a server-managed table that a read reported missing. Resolves
+   * true once the rebuild succeeds, false when the error is anything else,
+   * the client's entry has since been replaced, or the rebuild fails.
+   */
+  async recover(client: MosaicClient, info: PreAggregateInfo, table: TableRefNode | null, error: unknown): Promise<boolean> {
+    if (!table) return false;
+    if (this.entries.get(client) !== info) return false;
+    if (!isMissingTableError(error, table)) return false;
+
+    this.registry.invalidate(info.sql, table);
+    return this.materialize(info).then(() => true, () => false);
+  }
+
+  private isCurrent(info: PreAggregateInfo): boolean {
+    return info.result !== null
+      && (info.table === null || this.registry.lookup(info.sql) === info.table);
+  }
+
+  private writeSQL(info: PreAggregateInfo): boolean {
+    try {
+      info.sql = info.create.toString(this.mc.manager.sqlCodegen());
+      return true;
+    } catch (error) {
+      // a dialect may lack what the build query needs, such as sketches on ClickHouse
+      this.mc.manager.logger().warn('Preagg query not supported by the SQL dialect', error);
+      return false;
+    }
+  }
+
+  private materialize(info: PreAggregateInfo): Promise<void> {
+    const result = this.registry.request(info.sql).then(table => info.bind(table));
+    result.catch(() => {
+      if (info.result === result) info.result = null;
+    });
+    info.result = result;
+    return result;
+  }
+}
+
+function sameItems<T>(a: T[], b: T[]): boolean {
+  return a.length === b.length && a.every((item, i) => item === b[i]);
+}
+
+function isMissingTableError(error: unknown, table: TableRefNode): boolean {
+  if (!(error instanceof ConnectorError)) return false;
+  const missing = error.code === ConnectorErrorCode.TableNotFound ? error.reference : undefined;
+  return !!missing && missing.length === table.table.length
+    && missing.every((part, i) => part === table.table[i]);
+}
+
+/**
+ * Normalize a sketch approximation setting to per-aggregate flags.
+ * @param state A boolean flag for all aggregates, or per-aggregate flags.
+ */
+function sketchOptions(state: boolean | SketchOptions): Required<SketchOptions> {
+  return Object.freeze(typeof state === 'boolean'
+    ? { distinct: state, quantile: state }
+    : { distinct: !!state?.distinct, quantile: !!state?.quantile });
 }
 
 /**
@@ -241,14 +325,16 @@ export class PreAggregator {
  * with the clause source, column definitions, and a predicate generator
  * function for the active dimensions of a pre-aggregated materialized view.
  * If the active clause is not indexable or is missing metadata, this method
- * returns an object with a null source property.
+ * returns an object without columns or a predicate.
  * @param clause The active selection clause to analyze.
+ * @param key The active columns key for the clause.
  */
-function activeColumns(clause: SelectionClause): ActiveColumnsResult {
-  const { fields, meta, source } = clause;
+function activeColumns(clause: SelectionClause, key: string): ActiveColumnsResult {
+  const { fields, meta } = clause;
+  const source = clause.source!;
   if (!meta || !fields?.length) {
     // bail if no metadata or fields to work with
-    return { source: null, columns: undefined, predicate: undefined };
+    return { source, key };
   }
 
   const columns: Record<string, ExprNode> = {};
@@ -263,38 +349,102 @@ function activeColumns(clause: SelectionClause): ActiveColumnsResult {
       );
       return rewrite(clause.predicate, map)!;
     };
-  } else if (meta.type === 'interval') {
-    // apply pixel-level binning, bail if a scale type is unsupported
-    const { scales, bin, pixelSize = 1 } = meta as IntervalMetadata;
-    const bins = scales?.map((s: ScaleOptions) => binInterval(s, pixelSize, bin));
-    if (bins?.every(b => b != null)) {
-      fields.forEach((f, i) => { columns[`active${i}`] = bins[i](f); });
-      if (bins.length === 1) {
-        // single interval selection
-        // selection clause predicate has type BetweenOpNode
-        predicate = (clause?: SelectionClause) => {
-          if (!clause?.predicate) return [];
-          const v = clause.value as number[];
-          return isBetween('active0', v.map(bins[0]));
-        };
-      } else {
-        // multiple interval selection
-        // selection clause predicate has type AndNode<BetweenOpNode>
-        predicate = (clause?: SelectionClause) => {
-          if (!clause?.predicate) return [];
-          const v = clause.value as number[][];
-          return and(
-            fields.map((_, i) => isBetween(`active${i}`, v[i].map(bins[i])))
-          );
-        };
-      }
+  } else if (meta.type === 'interval' || meta.type === 'composite') {
+    const dims = meta.type === 'interval'
+      ? intervalDimensions(meta as IntervalMetadata)
+      : (meta as CompositeMetadata).dims;
+    const bindings = dims?.length === fields.length
+      ? dims.map((d, i) => bindDimension(d, `active${i}`))
+      : undefined;
+    if (bindings?.every(b => b != null)) {
+      fields.forEach((f, i) => { columns[`active${i}`] = bindings[i].column(f); });
+      predicate = (clause?: SelectionClause) => {
+        if (!clause?.predicate) return [];
+        // clauseInterval values are a single [lo, hi] extent, not a list
+        const v = clause.value as unknown[];
+        const values = meta.type === 'interval' && !Array.isArray(v[0]) ? [v] : v;
+        const preds = bindings.flatMap((b, i) => values[i] == null ? [] : b.predicate(values[i]));
+        return preds.length === 1 ? preds[0] : and(preds);
+      };
     }
   }
 
-  if (predicate) {
-    return { source, columns, predicate };
-  } else {
-    return { source: null, columns: undefined, predicate };
+  return predicate ? { source, key, columns, predicate } : { source, key };
+}
+
+/**
+ * Return a key for the clause properties that determine active columns,
+ * such that a change of fields or scales for a clause source is detected.
+ * @param clause The active selection clause.
+ */
+function activeColumnsKey({ fields, meta }: SelectionClause): string {
+  const dims = meta?.type === 'interval'
+    ? intervalDimensions(meta as IntervalMetadata)
+    : meta?.type === 'composite'
+      ? (meta as CompositeMetadata).dims
+      : undefined;
+  return JSON.stringify([
+    meta?.type,
+    fields?.map(String),
+    dims?.map(d => d.type === 'interval' ? [d.pixelSize, d.bin, d.scale ? scaleKey(d.scale) : null] : d.type)
+  ]);
+}
+
+function scaleKey(scale: ScaleOptions) {
+  try {
+    scaleTransform(scale);
+  } catch {
+    // unsupported (e.g., discrete) scales are never indexable, so skip
+    // keying their domains, which may hold many category values
+    return scale.type;
+  }
+  const { type, domain, range, base, constant, exponent } = scale;
+  const dom = domain?.map(Number);
+  return [
+    type, dom && Math.min(...dom), dom && Math.max(...dom),
+    range?.[0], range?.[1], base, constant, exponent
+  ];
+}
+
+interface DimensionBinding {
+  column: (field: ExprNode) => ExprNode;
+  predicate: (value: unknown) => ExprNode;
+}
+
+/**
+ * Expand interval clause metadata into per-field interval dimensions.
+ * @param meta The interval clause metadata.
+ */
+function intervalDimensions(
+  { scales, bin, pixelSize }: IntervalMetadata
+): IntervalDimension[] | undefined {
+  return scales?.map(scale => ({ type: 'interval', scale, bin, pixelSize }));
+}
+
+/**
+ * Determine the active column and predicate generator for a single
+ * selection dimension, or undefined if the dimension is not indexable.
+ * @param dim The selection dimension metadata.
+ * @param name The active column name.
+ */
+function bindDimension(
+  dim: ClauseDimension,
+  name: string
+): DimensionBinding | undefined {
+  if (dim.type === 'point') {
+    return {
+      column: field => field,
+      predicate: value => isInDistinct(name, (value as unknown[]).map(v => literal(v)))
+    };
+  } else if (dim.type === 'interval' && dim.scale) {
+    // apply pixel-level binning, bail if a scale type is unsupported
+    const bin = binInterval(dim.scale, dim.pixelSize ?? 1, dim.bin);
+    if (bin) {
+      return {
+        column: bin,
+        predicate: value => isBetween(name, (value as ExprValue[]).map(bin))
+      };
+    }
   }
 }
 
@@ -314,10 +464,16 @@ function binInterval(
   pixelSize: number,
   bin?: BinMethod
 ): ((value: ExprValue) => ExprNode) | undefined {
-  const { type, domain, range, apply, sqlApply } = scaleTransform(scale)!;
-  if (!apply) return; // unsupported scale type
+  let transform;
+  try {
+    transform = scaleTransform<number>(scale);
+  } catch {
+    return; // unsupported scale type
+  }
+  const { type, domain, range, apply, sqlApply } = transform;
+  if (!apply || (type !== 'identity' && !(domain && range))) return;
   const binFn = BIN[`${bin}`.toLowerCase()] || floor;
-  const dom = domain!.map(x => Number(x));
+  const dom = domain ? domain.map(x => Number(x)) : [0];
   const lo = apply(Math.min(...dom));
   const hi = apply(Math.max(...dom));
   const s = (type === 'identity'
@@ -337,26 +493,36 @@ function binInterval(
  * @param query The original client query.
  * @param active Active (selected) columns.
  * @param preaggCols Pre-aggregation columns.
- * @param schema Database schema name.
- * @returns Pre-aggregation information.
+ * @param target The relation that client filters apply to.
+ * @param clauses The non-active selection clauses that filter the query.
+ * @returns Pre-aggregation information, or null if the active columns
+ *  can not be resolved or pushed down to the source table.
  */
 function preaggregateInfo(
   query: SelectQuery,
   active: ActiveColumnsResult,
   preaggCols: PreAggColumnsResult,
-  schema: string
-): PreAggregateInfo {
+  target: FilterTarget,
+  clauses: SelectionClause[]
+): PreAggregateInfo | null {
   query = deepClone(query);
   const { groupby, having, orderby, output, preagg, qualify, source } = preaggCols;
   const { columns = {} } = active;
   const selectClauses = query._select;
 
+  const cols = Object.values(columns).flatMap(c => collectColumns(c).map(c => c.column));
   // top-level select and group by changes are overwritten below
-  subqueryPushdown(
-    query,
-    source,
-    Object.values(columns).flatMap(c => collectColumns(c).map(c => c.column))
-  );
+  const names = target === 'input'
+    ? new Map(cols.map(c => [c, c]))
+    : subqueryPushdown(query, source, cols);
+  if (!names) return null;
+  if (target === 'unknown' && cols.some(c => names.get(c) !== c)) return null;
+  const inputs = Object.fromEntries(Object.entries(columns).map(([key, expr]) => {
+    const renamed = collectColumns(expr)
+      .filter(c => names.get(c.column) !== c.column)
+      .map(c => [c, new ColumnNameRefNode(names.get(c.column)!)] as [ExprNode, ExprNode]);
+    return [key, renamed.length ? rewrite(expr, new Map(renamed))! : expr];
+  }));
 
   // build materialized view construction query
   const create = Query
@@ -364,18 +530,14 @@ function preaggregateInfo(
     .with(query._with)
     .sample(query._sample)
     .where(query._where)
-    .select({ ...preagg, ...columns })
+    .select({ ...preagg, ...inputs })
     .groupby(groupby, Object.keys(columns));
-
-  // generate preagg table name using creation query hash
-  const id = (fnv_hash(create.toString()) >>> 0).toString(16);
-  const table = new TableRefNode([schema, `preagg_${id}`]);
 
   // generate preaggregate select query from original query
   // replace select, from, groupby; sanitize orderby; remove CTEs, where
   const select = query
     .setSelect(output)
-    .setFrom(table)
+    .setFrom()
     .setGroupby(groupby)
     .setHaving(having)
     .setQualify(qualify)
@@ -384,7 +546,7 @@ function preaggregateInfo(
   select._with = [];
   select.setWhere();
 
-  return new PreAggregateInfo({ table, create, active, select });
+  return new PreAggregateInfo({ create, active, select, clauses });
 }
 
 /**
@@ -418,10 +580,12 @@ function replaceIndices(exprs: ExprNode[], select: SelectClauseNode[]) {
  * active clause and selection state.
  */
 export class PreAggregateInfo {
-  /** The name of the materialized view. */
-  table: TableRefNode;
+  /** Null until `result` resolves. */
+  table: TableRefNode | null;
   /** The SQL query used to generate the materialized view. */
   create: SelectQuery;
+  /** The text of `create`, which keys the registry. */
+  sql = '';
   /**
    * A result promise returned for the materialized view creation query.
    * Null values indicate that a creation query failed and there is no view.
@@ -434,6 +598,8 @@ export class PreAggregateInfo {
   active: ActiveColumnsResult;
   /** Select query (sans where clause) for materialized views. */
   select: SelectQuery;
+  /** The non-active selection clauses applied to the materialized view. */
+  clauses: SelectionClause[];
   /**
    * Boolean flag indicating a client that should be skipped.
    * This value is always false for a created materialized view.
@@ -444,13 +610,19 @@ export class PreAggregateInfo {
    * Create a new pre-aggregation information instance.
    * @param options Options object.
    */
-  constructor({ table, create, active, select }: PreAggregateInfoOptions) {
-    this.table = table;
+  constructor({ create, active, select, clauses }: PreAggregateInfoOptions) {
+    this.table = null;
     this.create = create;
     this.result = null; // set subsequently in request method
     this.active = active;
     this.select = select;
+    this.clauses = clauses;
     this.skip = false;
+  }
+
+  bind(table: TableRefNode): void {
+    this.table = table;
+    this.select.setFrom(table);
   }
 
   /**

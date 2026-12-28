@@ -24,6 +24,7 @@ Query
   .with(/* a map of named common table expression queries */)
   .select(/* column names or name -> expression maps */)
   .distinct(/* boolean to denote distinct values only */)
+  .distinctOn(/* columns or expressions to deduplicate by */)
   .from(/* source table names or subqueries */)
   .sample(/* number of rows or % to sample */)
   .where(/* filter criteria */)
@@ -79,7 +80,7 @@ To instead create a query for metadata (column names and types), pass a query to
 `Query.pivot(source)`
 
 Create a DuckDB [`PIVOT`](https://duckdb.org/docs/sql/statements/pivot.html#simplified-pivot-syntax) query using simplified syntax over _source_ and return a `PivotQuery`.
-The _source_ may be a table name string, a table name path such as `["schema", "table"]`, or a SQL node such as a query or [`sql`](./expressions#sql) expression.
+The _source_ may be a table name string, a schema-qualified table name given as an array of identifiers such as `["schema", "table"]`, or a SQL node such as a query or [`sql`](./expressions#sql) expression.
 Use `PivotQuery` methods to add `ON`, `IN`, `USING`, and `GROUP BY` clauses.
 
 ``` js
@@ -104,6 +105,17 @@ A `PivotQuery` also supports the shared `Query` methods `with`, `orderby`, `setO
 
 Add `ON` expressions whose values determine pivot output columns and return this query instance.
 The _expressions_ may be column name strings, [`column`](./expressions#column) references, or other SQL expressions.
+DuckDB finds the values of such an expression when it runs the query, and makes a column for each.
+To give an expression its own values, pass the result of `pivotColumn(expr, values)`, where _values_ is an array of values, the name of an `ENUM` type, or a query whose rows are the values:
+
+``` js
+// PIVOT "sales" ON "year" IN (2020, 2021), "region" USING sum("amount")
+Query.pivot("sales").on(pivotColumn("year", [2020, 2021]), "region").using(sum("amount"))
+
+// PIVOT "sales" ON "region" IN (SELECT "name" FROM "regions") USING sum("amount")
+Query.pivot("sales").on(pivotColumn("region", Query.from("regions").select("name"))).using(sum("amount"))
+```
+
 This method is additive: any previously defined `ON` expressions will still remain.
 
 ### in
@@ -162,7 +174,7 @@ Coerce this query object to a SQL query string.
 `SelectQuery.select(...expressions)`
 
 Select columns and return this query instance.
-The _expressions_ argument may include column name strings, [`column` references](./expressions#column), and maps from column names to expressions (either as JavaScript `object` values or nested key-value arrays as produced by `Object.entries`).
+The _expressions_ argument may include column name strings, [`column` references](./expressions#column), [`star`](./expressions#star) and [`columns`](./expressions#columns) expressions, and maps from column names to expressions (either as JavaScript `object` values or nested key-value arrays as produced by `Object.entries`).
 
 ## from
 
@@ -183,6 +195,15 @@ The input _expressions_ should consist of one or more maps (as JavaScript `objec
 `SelectQuery.distinct(value = true)`
 
 Update the query to require `DISTINCT` values and return this query instance.
+
+## distinctOn
+
+`SelectQuery.distinctOn(...expressions)`
+
+Update the query to additionally require `DISTINCT ON` the provided _expressions_ and return this query instance.
+Only the first row for each distinct combination of _expressions_ is retained; use `orderby` to determine which row comes first.
+If any `DISTINCT ON` expressions are defined, they take precedence over the `distinct` flag.
+This method is additive: any previously defined distinct on expressions will still remain.
 
 ## sample
 
@@ -207,6 +228,7 @@ This method is additive: any previously defined filter criteria will still remai
 
 Update the query to additionally group by the provided _expressions_ and return this query instance.
 This method is additive: any previously defined group by criteria will still remain.
+The _expressions_ may include grouping sets created by `groupingSets`, `rollup`, or `cube`.
 
 ## having
 
