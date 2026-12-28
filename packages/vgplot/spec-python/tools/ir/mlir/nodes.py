@@ -318,6 +318,7 @@ class _BaseFields(_HasChildren):
     def get_field(self, name: str, /) -> Field | None:
         return self.fields.get(name)
 
+    # NOTE: https://github.com/msgspec/msgspec/issues/1474
     def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override]
         # NOTE: Resolving 2 problems
         # 1. `rich` renders `rpds.HashTrieMap` as a single line.
