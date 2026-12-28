@@ -20,7 +20,7 @@ class Child(FrozenStruct, frozen=True, forbid_unknown_fields=True):
         return bool(self.nodes or self.field_names)
 
     # NOTE: https://github.com/msgspec/msgspec/issues/1474
-    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override]
+    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override] # pyright: ignore[reportIncompatibleMethodOverride]
         if self.nodes:
             yield "nodes", self.nodes
         if self.field_names:
@@ -37,7 +37,7 @@ class NamesNodes(FrozenStruct, frozen=True, forbid_unknown_fields=True):
         return bool(self.names or self.nodes)
 
     # NOTE: https://github.com/msgspec/msgspec/issues/1474
-    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override]
+    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override] # pyright: ignore[reportIncompatibleMethodOverride]
         if self.names:
             yield "names", self.names
         if self.nodes:
@@ -65,7 +65,7 @@ class Filter(FrozenStruct, frozen=True, forbid_unknown_fields=True):
         return bool(self.id or self.definition or self.child)
 
     # NOTE: https://github.com/msgspec/msgspec/issues/1474
-    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override]
+    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override] # pyright: ignore[reportIncompatibleMethodOverride]
         if self.id:
             yield "id", self.id
         if self.definition:

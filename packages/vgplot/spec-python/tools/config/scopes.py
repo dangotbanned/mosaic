@@ -50,7 +50,7 @@ class _BaseScopes[Over: IterOver](
         return bool(self.include or self.exclude)
 
     # NOTE: https://github.com/msgspec/msgspec/issues/1474
-    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override]
+    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override] # pyright: ignore[reportIncompatibleMethodOverride]
         if self.include:
             yield "include", self.include
         if self.exclude:
