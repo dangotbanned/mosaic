@@ -43,7 +43,7 @@ def into_callable(cb: Callable[P, R], /) -> Callable[P, R]:
 def test_required_partial_direct() -> None:
     # NOTE: Every type checker should be warning
     table = partial(ms.Table, input="table")
-    bad = table() # pyrefly: ignore[no-matching-overload]
+    bad = table()  # pyrefly: ignore[no-matching-overload]
     with pytest.raises(KeyError):
         bad["source"]
 
