@@ -296,7 +296,7 @@ include = ["**/*.py", "**/*.pyi", "**/*.ipynb"]
 # Needs to be configured in local workspace for VSCode too
 # https://github.com/astral-sh/ty/issues/2410
 include                 = ["tools/_rich_install.py"]
-rules.unresolved-import = "ignore"
+rules.import-not-found = "ignore"
 
 [tool.ty.environment]
 python-version = "3.15"

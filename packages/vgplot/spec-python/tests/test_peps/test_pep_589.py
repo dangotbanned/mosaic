@@ -43,7 +43,7 @@ def test_using_typed_dict_types() -> None:
     assert_type(table, ms.Table)  # pyright: ignore[reportAssertTypeFailure]
 
     # NOTE: Expected fail
-    table["list_match"] = "any"  # ty: ignore[invalid-key]  # pyrefly: ignore[bad-typed-dict-key]  # pyright: ignore[reportGeneralTypeIssues]
+    table["list_match"] = "any"  # ty: ignore[invalid-typed-dict-key]  # pyrefly: ignore[bad-typed-dict-key]  # pyright: ignore[reportGeneralTypeIssues]
     table["align"] = "justify"  # ty: ignore[invalid-assignment]  # pyrefly: ignore[bad-assignment]  # pyright: ignore[reportGeneralTypeIssues]
     table["width"] = "container"  # ty: ignore[invalid-assignment]  # pyrefly: ignore[bad-assignment]  # pyright: ignore[reportGeneralTypeIssues]
 
@@ -85,8 +85,8 @@ def test_inheritance_multi() -> None:
 
     # Fail
     ms.spec.Area(mark="area", data={"source": param})  # ty: ignore[invalid-argument-type] # pyrefly: ignore[bad-assignment]  # pyright: ignore[reportArgumentType]
-    ms.Area(mark="area", params={"a": 1})  # ty: ignore[missing-typed-dict-key, invalid-key] # pyrefly: ignore[missing-argument, unexpected-keyword]  # pyright: ignore[reportCallIssue]
-    ms.Area(mark="area", data={"named": parquet})  # ty: ignore[missing-typed-dict-key, invalid-key] # pyrefly: ignore[bad-argument-type]  # pyright: ignore[reportArgumentType, reportCallIssue]
+    ms.Area(mark="area", params={"a": 1})  # ty: ignore[unknown-typed-dict-constructor-key, missing-typed-dict-key] # pyrefly: ignore[missing-argument, unexpected-keyword]  # pyright: ignore[reportCallIssue]
+    ms.Area(mark="area", data={"named": parquet})  # ty: ignore[unknown-typed-dict-constructor-key, missing-typed-dict-key] # pyrefly: ignore[bad-argument-type]  # pyright: ignore[reportArgumentType, reportCallIssue]
 
 
 def test_totality() -> None:
@@ -126,13 +126,13 @@ def test_type_consistency() -> None:
 def test_supported_and_unsupported_operations() -> None:
     ms.SQLExpression(label="hello")  # ty: ignore[missing-typed-dict-key] # pyrefly: ignore[missing-argument]   # pyright: ignore[reportCallIssue]
     ms.Search(input="search", bind="not a NewType")  # ty: ignore[invalid-argument-type] # pyrefly: ignore[bad-argument-type]  # pyright: ignore[reportArgumentType]
-    ms.PlotLegend(legend="color", i_dont_exist=1)  # ty: ignore[invalid-key] # pyrefly: ignore[unexpected-keyword]  # pyright: ignore[reportCallIssue]
+    ms.PlotLegend(legend="color", i_dont_exist=1)  # pyrefly: ignore[unexpected-keyword]  # pyright: ignore[reportCallIssue]  # ty: ignore[unknown-typed-dict-constructor-key]
 
     def f(variable_key: str) -> None:
-        _table: ms.Table = {"input": "table", "source": "over there", variable_key: ""}  # ty: ignore[invalid-key] # pyrefly: ignore[bad-typed-dict-key] # pyright: ignore[reportAssignmentType]
+        _table: ms.Table = {"input": "table", "source": "over there", variable_key: ""}  # pyrefly: ignore[bad-typed-dict-key] # pyright: ignore[reportAssignmentType]  # ty: ignore[unknown-typed-dict-constructor-key]
 
     agg = ms.AggregateExpression(agg="SUM($param + 1)")
-    agg.clear()  # ty: ignore[unresolved-attribute] # pyrefly: ignore[missing-attribute] # pyright: ignore[reportAttributeAccessIssue]
+    agg.clear()  # ty: ignore[missing-attribute] # pyrefly: ignore[missing-attribute] # pyright: ignore[reportAttributeAccessIssue]
 
     agg = ms.AggregateExpression(agg="SUM($param + 1)")
     del agg["agg"]  # ty: ignore[invalid-argument-type] # pyrefly: ignore[unsupported-delete]  # pyright: ignore[reportGeneralTypeIssues]

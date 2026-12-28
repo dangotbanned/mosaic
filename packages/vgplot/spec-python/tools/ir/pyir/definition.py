@@ -259,7 +259,7 @@ class OpenDict(_Dict):
     ) -> T:
         return tp(
             name=_into_name(name, self),
-            fields=ds.frozenmap(fields),  # pyright: ignore[reportArgumentType]
+            fields=ds.frozenmap(fields),  # pyright: ignore[reportArgumentType]  # ty: ignore[invalid-argument-type]
             bases=(self.to_typed_ref(),),  # pyright: ignore[reportArgumentType]
             total=self.total,
             doc=self.doc if doc is Source.SELF else doc,

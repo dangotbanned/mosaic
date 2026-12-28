@@ -153,7 +153,7 @@ def _(
         case ("closed", None):
             result = mlir.ClosedDict(fields=fields, doc=doc)
         case (None, extra):
-            items = from_json(extra, owner)  # pyrefly: ignore[bad-argument-type]
+            items = from_json(extra, owner)
             if not fields:
                 return mlir.Mapping(type=items, doc=doc)
             result = mlir.ExtraDict(fields=fields, extra_items=items, doc=doc)

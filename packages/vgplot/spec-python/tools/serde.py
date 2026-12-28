@@ -15,7 +15,7 @@ import rpds
 if TYPE_CHECKING:
     from collections.abc import Buffer, Callable, Generator, Mapping
 
-    from typing_extensions import TypeForm
+    from typing_extensions import TypeForm  # ruff: ignore[deprecated-import]
 
     from tools.fs import IntoPath
 
@@ -53,9 +53,7 @@ def deserialize_toml[T](buf: Buffer | str, tp: type[T], /) -> T:
 
 def deserialize_yaml[T](buf: Buffer | str, tp: type[T] | TypeForm[T], /) -> T:
     """Deserialize an object from YAML into `T`."""
-    # NOTE: msgspec overloads "forget" to use `Buffer` after the first one
-    # pyrefly: ignore[no-matching-overload]
-    return msgspec.yaml.decode(buf, type=tp, dec_hook=_decoder_hook)  # ty: ignore[no-matching-overload] # pyright: ignore[reportCallIssue,reportArgumentType]
+    return msgspec.yaml.decode(buf, type=tp, dec_hook=_decoder_hook)
 
 
 def convert_json[T](obj: msgspec.Struct | Mapping[str, Any], into: type[T], /) -> T:

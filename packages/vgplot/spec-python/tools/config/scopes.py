@@ -49,7 +49,7 @@ class _BaseScopes[Over: IterOver](
     def __bool__(self) -> bool:
         return bool(self.include or self.exclude)
 
-    def __rich_repr__(self) -> RichRepr:
+    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override]
         if self.include:
             yield "include", self.include
         if self.exclude:

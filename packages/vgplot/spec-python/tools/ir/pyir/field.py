@@ -59,7 +59,7 @@ class Field(PyIR, t.Generic[_T]):  # ruff: ignore[non-pep695-generic-class]
                 yield '"""'
 
     def iter_exprs(self) -> IterExprs:
-        yield from self.expr.iter_exprs()  # ty: ignore[invalid-argument-type]
+        yield from self.expr.iter_exprs()
 
     # NOTE: Captures `NamedTuple` always being `Required`
     @t.overload
@@ -70,7 +70,7 @@ class Field(PyIR, t.Generic[_T]):  # ruff: ignore[non-pep695-generic-class]
     def with_refs(self, repl: RefRepl, /) -> Field: ...
     def with_refs(self, repl: RefRepl, /) -> Field:
         current = self.expr
-        maybe_changed = self.expr.with_refs(repl)  # ty: ignore[invalid-argument-type]
+        maybe_changed = self.expr.with_refs(repl)
         if current == maybe_changed:
             return self
         return copy_replace(self, expr=maybe_changed)

@@ -73,7 +73,7 @@ class Package(base.Struct, kw_only=True):
         tp = self.__class__
         return f"pyir.{tp.__name__}<name: {self.name}, modules: {len(self._modules)}, packages: {len(self._packages)}, path: {self.canonical_path}>"
 
-    def __rich_repr__(self) -> RichRepr:
+    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override]
         yield "name", self.name
         if self.export_spec:
             yield "export_spec", self.export_spec
@@ -234,7 +234,7 @@ class Module(base.Root[PyIdentifier | str, Definition], kw_only=True):
             return header
         return f"{header}\n    {list(self.definitions)!r}"
 
-    def __rich_repr__(self) -> RichRepr:
+    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override]
         yield "name", self.name
         yield "definitions", self.definitions
 

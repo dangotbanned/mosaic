@@ -398,7 +398,7 @@ class MarkData(Generic[MBound, OptionsT]):
     def to_dict(self, data: DataDefs, params: ParamDefs) -> ms.PlotMark:
         source = self.source.to_dict(data, params)
         options = {k: into_dict(v, data, params) for k, v in self.kwds.items()}
-        return {"mark": self.mark, "data": source, **options}  # ty: ignore[invalid-return-type]  # pyrefly: ignore[bad-return] # pyright: ignore[reportReturnType]
+        return {"mark": self.mark, "data": source, **options}  # ty: ignore[invalid-explicit-return]  # pyrefly: ignore[bad-return] # pyright: ignore[reportReturnType]
 
     def plot(self, *elements: IntoPlot, **options: Unpack[PlotAttributes]) -> Plot:
         """Create a new Plot, layering any additional `elements` on top of this mark.

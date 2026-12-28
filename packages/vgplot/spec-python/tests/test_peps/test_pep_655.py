@@ -41,9 +41,9 @@ def into_callable(cb: Callable[P, R], /) -> Callable[P, R]:
 
 
 def test_required_partial_direct() -> None:
-    # NOTE: No type checker warns about this, yet?
+    # NOTE: Every type checker should be warning
     table = partial(ms.Table, input="table")
-    bad = table()
+    bad = table() # pyrefly: ignore[no-matching-overload]
     with pytest.raises(KeyError):
         bad["source"]
 
@@ -60,16 +60,16 @@ def test_required_partial_indirect() -> None:
     cb = into_callable(ms.Table)  # pyright: ignore[reportArgumentType]
     table = partial(cb, input="table")
 
-    bad_1 = table()  # ty: ignore[no-matching-overload]  # pyright: ignore[reportCallIssue]
-    _bad_2 = table(height=10)  # ty: ignore[no-matching-overload]  # pyright: ignore[reportCallIssue]
+    bad_1 = table()  # ty: ignore[no-matching-overload]  # pyright: ignore[reportCallIssue] # pyrefly: ignore[no-matching-overload]
+    _bad_2 = table(height=10)  # ty: ignore[no-matching-overload]  # pyright: ignore[reportCallIssue] # pyrefly: ignore[missing-argument]
 
     good_1 = table(source="somewhere")
     good_2 = table(height=10, source="somewhere")
 
-    # NOTE: `pyrefly` is wrong
-    # if this becomes `unused-ignore` then using `functools.partial` to build an API is viable
-    assert_type(good_1, ms.Table)  # pyrefly: ignore [assert-type]
-    assert_type(good_2, ms.Table)  # pyrefly: ignore [assert-type]
+    # NOTE: `pyrefly` ~~is~~ *was* wrong
+    # ~~if this becomes `unused-ignore` then~~ using `functools.partial` to build an API is viable
+    assert_type(good_1, ms.Table)
+    assert_type(good_2, ms.Table)
 
     assert good_1["source"] == "somewhere"
     with pytest.raises(KeyError):

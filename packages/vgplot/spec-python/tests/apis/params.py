@@ -139,7 +139,7 @@ class ParamTemporal(_ParamValue[_TemporalT]):
         if name not in params:
             # TODO @dangotbanned: Raise a ty issue?
             # all 3 signatures allow 0-args, return type is the same
-            date = ISO_8601(self.value.isoformat())  # ty: ignore[invalid-argument-type]
+            date = ISO_8601(self.value.isoformat())
             params[name] = {"date": date}
         return Ref(f"${name}")
 

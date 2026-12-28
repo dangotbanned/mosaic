@@ -19,7 +19,7 @@ class Child(FrozenStruct, frozen=True, forbid_unknown_fields=True):
     def __bool__(self) -> bool:
         return bool(self.nodes or self.field_names)
 
-    def __rich_repr__(self) -> RichRepr:
+    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override]
         if self.nodes:
             yield "nodes", self.nodes
         if self.field_names:
@@ -35,7 +35,7 @@ class NamesNodes(FrozenStruct, frozen=True, forbid_unknown_fields=True):
     def __bool__(self) -> bool:
         return bool(self.names or self.nodes)
 
-    def __rich_repr__(self) -> RichRepr:
+    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override]
         if self.names:
             yield "names", self.names
         if self.nodes:
@@ -62,7 +62,7 @@ class Filter(FrozenStruct, frozen=True, forbid_unknown_fields=True):
     def __bool__(self) -> bool:
         return bool(self.id or self.definition or self.child)
 
-    def __rich_repr__(self) -> RichRepr:
+    def __rich_repr__(self) -> RichRepr:  # ty: ignore[incompatible-method-override] # pyrefly: ignore[bad-override]
         if self.id:
             yield "id", self.id
         if self.definition:
