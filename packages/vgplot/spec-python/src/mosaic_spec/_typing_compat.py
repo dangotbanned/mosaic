@@ -44,7 +44,7 @@ else:
         ReadOnly,
         Required,
         Self,
-        Sentinel as sentinel,  # ruff: ignore[camelcase-imported-as-lowercase]
+        Sentinel as sentinel,  # ruff: ignore[camel-case-imported-as-lowercase]
         TypeAliasType,
         TypedDict,
         TypeForm,

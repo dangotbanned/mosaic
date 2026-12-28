@@ -303,7 +303,7 @@ def ctx() -> None:
     point = p.point(dt.date(2013, 5, 13))
 
     y = sql(
-        f"Close / (SELECT max(Close) FROM stocks WHERE Symbol = source.Symbol AND Date = {p.point})"  # ruff: ignore[hardcoded-sql-expression]
+        f"Close / (SELECT max(Close) FROM stocks WHERE Symbol = source.Symbol AND Date = {p.point})"  # ruff: ignore[suspicious-sql-string-construction]
     )
 
     array_1 = p.array_1((1, 2, 3))

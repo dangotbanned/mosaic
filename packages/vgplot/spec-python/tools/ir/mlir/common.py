@@ -90,8 +90,8 @@ else:
 
 
 def sort_key_mlir_dict(node: ClosedDict, /) -> SupportsRichComparison:
-    """A cheap, approximate stable sort for a union of `ClosedDict` types.
+    """Cheap, approximate stable sort for a union of `ClosedDict` types.
 
     If multiple members have the same set of field names, this function cannot provide stability.
-    """  # ruff: ignore[non-imperative-mood]
+    """
     return sorted(iter(node.fields))

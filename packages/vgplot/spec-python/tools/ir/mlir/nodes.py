@@ -245,7 +245,7 @@ class Field(_BaseType):
 
     required: bool = False
 
-    def with_type(self, type: MLIR, /) -> Field:  # ruff: ignore[builtin-argument-shadowing]
+    def with_type(self, type: MLIR, /) -> Field:  # ruff: ignore[builtin-parameter-shadowing]
         return self.__replace__(type=type)
 
 

@@ -54,7 +54,7 @@ def _generate_msgspec() -> dict[str, Any]:
     from tools.config import MosaicSpecToml
 
     # NOTE: Yes, this is pretty gnarly ...
-    setattr(msgspec._json_schema, "_get_class_name", _patched_msgspec_json_schema_get_class_name)  # ruff: ignore[set-attr-with-constant]
+    setattr(msgspec._json_schema, "_get_class_name", _patched_msgspec_json_schema_get_class_name)  # ruff: ignore[setattr-with-constant]
 
     schema = serde.schema(MosaicSpecToml)
     defs: dict[str, dict[str, Any]] = schema["$defs"]

@@ -136,7 +136,7 @@ extend-select                            = [
   "trailing-comma-on-bare-tuple",
   "C4",
   "DTZ",
-  "boolean-type-hint-positional-argument",
+  "boolean-annotated-positional-parameter",
   "EM",
   "EXE",
   "ISC",
@@ -153,7 +153,7 @@ extend-select                            = [
   "TID",
   "TD",
   "PTH",
-  "static-join-to-f-string",
+  "unnecessary-str-join",
   "I",
   "complex-structure",
   "NPY",
@@ -176,33 +176,33 @@ extend-select                            = [
   "too-many-nested-blocks",
   "literal-membership",
   "unspecified-encoding",
-  "docstring-extraneous-parameter",
+  "extraneous-docstring-parameter",
   # ignored in parent
-  "blind-except",
-  "boolean-default-value-positional-argument",
-  "exec-builtin",
+  "catch-exception-or-base-exception",
+  "boolean-positional-parameter-default",
+  "exec",
   "useless-expression",
-  "raw-string-in-exception",
+  "string-literal-in-exception",
   "f-string-in-exception",
   "useless-return",
   "implicit-string-concatenation-in-collection-literal",
   "invalid-all-object",
   "subprocess-run-without-check",
-  "unused-noqa",
+  "unused-suppression-comment",
   "unsorted-dunder-all",
   "unsorted-imports",
-  "undocumented-warn",
-  "unused-function-argument",
-  "raise-vanilla-class",
-  "raise-vanilla-args",
+  "logging-warn-constant",
+  "unused-function-parameter",
+  "raise-exception-or-base-exception",
+  "raise-exception-with-message",
   "raise-within-try",
-  "hardcoded-sql-expression",
-  "log-exception-outside-except-handler",
+  "suspicious-sql-string-construction",
+  "logging-exception-outside-except-handler",
   # numpy/google docstring overrides
-  "non-imperative-mood",
+  "non-imperative-docstring-summary",
   "docstring-starts-with-this",
-  "undocumented-param",
-  "multi-line-summary-first-line",
+  "undocumented-parameter",
+  "multiline-docstring-summary-on-separate-line",
 ]
 extend-safe-fixes                        = [
   "FA",
@@ -235,10 +235,10 @@ allowed-confusables = [
 ignore = [
   "builtin-variable-shadowing",
   "builtin-import-shadowing",
-  "unused-method-argument",
+  "unused-method-parameter",
   "any-type",
   "missing-trailing-comma",
-  "prohibited-trailing-comma",
+  "unnecessary-trailing-comma",
   "undocumented-public-module",
   "undocumented-public-class",
   "undocumented-public-method",
@@ -246,23 +246,23 @@ ignore = [
   "undocumented-public-package",
   "undocumented-magic-method",
   "undocumented-public-init",
-  "multi-line-summary-second-line",
-  "missing-blank-line-after-last-section",
+  "multiline-docstring-summary-on-first-line",
+  "missing-blank-line-after-last-docstring-section",
   "call-datetime-without-tzinfo",
   "line-too-long",
   "FIX",
   "type-name-incorrect-variance",
   "import-outside-top-level",
-  "too-many-arguments",
+  "too-many-parameters",
   "magic-value-comparison",
   "private-member-access",
   "missing-todo-link",
   "missing-todo-colon",
-  "invalid-class-name",                     # capwords naming
+  "non-camel-case-class-name",
   "non-lowercase-variable-in-function",
-  "redundant-literal-union",                # (opinionated)
-  "docstring-in-stub",                      # (opinionated)
-  "unaliased-collections-abc-set-import",   # (opinionated)
+  "literal-union-with-supertype",                     # (opinionated)
+  "docstring-in-stub",                                # (opinionated)
+  "unaliased-collections-abc-set-import",             # (opinionated)
 ]
 
 [tool.ruff.lint.isort]
@@ -280,7 +280,7 @@ combine-as-imports      = true
 ]
 
 # TODO @dangotbanned: Fix class doc for `SortOrder{1,2}`
-"src/mosaic_spec/_gen/marks.py" = ["missing-terminal-punctuation"]
+"src/mosaic_spec/_gen/marks.py" = ["docstring-summary-without-terminal-punctuation"]
 
 [tool.ruff.lint.pep8-naming]
 extend-ignore-names = [
@@ -295,7 +295,7 @@ include = ["**/*.py", "**/*.pyi", "**/*.ipynb"]
 [[tool.ty.overrides]]
 # Needs to be configured in local workspace for VSCode too
 # https://github.com/astral-sh/ty/issues/2410
-include                 = ["tools/_rich_install.py"]
+include                = ["tools/_rich_install.py"]
 rules.import-not-found = "ignore"
 
 [tool.ty.environment]

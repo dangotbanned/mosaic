@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# ruff: file-ignore[builtin-argument-shadowing]
+# ruff: file-ignore[builtin-parameter-shadowing]
 import typing
 from typing import Final
 
