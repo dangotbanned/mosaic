@@ -67,6 +67,11 @@ class Reference(JsonWrapper):
     def from_schema(cls, schema: Schema) -> Reference:
         return Reference(ref=schema.ref, schema=schema)
 
+    @classmethod
+    def from_name(cls, name: str) -> Reference:
+        ref = f"{POUND_DEFS}{name}"
+        return Reference(ref=ref, schema=Schema(ref=ref))
+
     def iter_refs(self) -> Iterator[Reference]:
         yield self
 
@@ -236,6 +241,7 @@ class Object(JsonWrapper):
     required: cabc.Sequence[camelCase]
     closed: Closed | None
     extra_items: JsonWrapper | None
+    bases: tuple[Reference, ...]
 
     @classmethod
     def from_schema(cls, schema: Schema) -> Object:
@@ -253,6 +259,7 @@ class Object(JsonWrapper):
             required=schema.required,
             closed=closed,
             extra_items=extra_items,
+            bases=tuple(Reference.from_name(name) for name in schema.x_base_names),
             schema=schema,
         )
 
@@ -261,6 +268,7 @@ class Object(JsonWrapper):
             yield from field_type.iter_refs()
         if self.extra_items:
             yield from self.extra_items.iter_refs()
+        yield from self.bases
 
 
 @final

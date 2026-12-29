@@ -100,7 +100,7 @@ scope.ref_follow_depth         = 2
 action                         = "new-tree"
 id                             = "transform"
 scope.include.id               = ["mosaic"]
-scope.include.definition.names = ["Transform", "IntervalTransform", "ArgLagLead"]
+scope.include.definition.names = ["Transform", "IntervalTransform", "ArgLagLead", "WindowOptions"]
 scope.over                     = "descendants"
 # TODO @dangotbanned: Consider lowering this?
 # `TransformField`, `SQLExpression` are already in other modules
@@ -112,7 +112,7 @@ id                             = "data"
 scope.include.id               = ["mosaic"]
 scope.include.definition.names = ["DataDefinition", "Data", "JSONValue"]
 scope.over                     = "descendants"
-scope.ref_follow_depth         = 1
+scope.ref_follow_depth         = 2
 
 [[convert.to_mlir.actions]]
 action                         = "new-tree"
@@ -147,10 +147,12 @@ scope.include.definition.names = [
   "SortOrder",
   "BaseOptions",
   "MarkOptions",
-  "ChannelValueIntervalSpec"
+  "ChannelValueIntervalSpec",
+  "MarkerOptions",
+  "TipOptions"
 ]
 scope.over                     = "descendants"
-scope.ref_follow_depth         = 3
+scope.ref_follow_depth         = 7
 
 [[convert.to_mlir.actions]]
 action                         = "new-tree"

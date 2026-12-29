@@ -132,6 +132,9 @@ class ExtReference(MLIR):
     def iter_ext_refs(self) -> Iterator[ExtReference]:
         yield self
 
+    def with_ext_refs(self, ref_map: RefMap, /) -> ExtReference:
+        return self
+
     def _rich_cmp(self) -> SupportsRichComparison:
         return self.__class__.__name__, self.ext, self.ref
 
@@ -260,12 +263,14 @@ class _BaseSeq(_BaseType): ...
 _get_name = operator.itemgetter(0)
 
 
-class _BaseFields(_HasChildren):
+class _BaseDict(_HasChildren):
     fields: Final[ds.FrozenMap[str, Field]]
+    bases: tuple[Reference | ExtReference, ...]
     doc: str = ""
 
     def iter_children(self) -> Iterator[MLIR]:
         yield from self.fields.values()
+        yield from self.bases
 
     def iter_fields_names(self) -> Iterator[str]:
         yield from self.fields
@@ -278,25 +283,41 @@ class _BaseFields(_HasChildren):
 
     def with_ext_refs(self, ref_map: RefMap, /) -> Self:
         changes = {}
+        changes_fields = {}
         for name, field in self.fields.items():
             field_out = field.with_ext_refs(ref_map)
             if field_out is not field:
-                changes[name] = field_out
+                changes_fields[name] = field_out
+        if changes_fields:
+            changes["fields"] = self.fields.update(changes_fields)
+
+        if original_bases := self.bases:
+            bases = tuple(ref.with_ext_refs(ref_map) for ref in original_bases)
+            if bases != original_bases:
+                changes["bases"] = bases
+
         if not changes:
             return self
-        return copy_replace(self, fields=self.fields.update(changes))
+        return copy_replace(self, **changes)
 
     def find_replace(self, repl: cabc.Mapping[MLIR, MLIR], /) -> Self | MLIR:
         if replaced := repl.get(self):
             return replaced
-        changes = {
+        changes = {}
+        if changes_fields := {
             name: out
             for name, field in self.fields.items()
             if (out := field.find_replace(repl)) is not field
-        }
+        }:
+            changes["fields"] = self.fields.update(changes_fields)
+
+        if original_bases := self.bases:
+            bases = tuple(ref.find_replace(repl) for ref in original_bases)
+            if bases != original_bases:
+                changes["bases"] = bases
         if not changes:
             return self
-        return copy_replace(self, fields=self.fields.update(changes))
+        return copy_replace(self, **changes)
 
     def rename_fields(self, overrides: NameMap, /) -> Self:
         # TODO @dangotbanned: Redo the param type
@@ -383,7 +404,7 @@ class NamedTuple(_HasChildren):
 
 
 @final
-class OpenDict(_BaseFields):
+class OpenDict(_BaseDict):
     """A `TypedDict` with the default configuration.
 
     `bases`, `total` will be in the next IR.
@@ -391,12 +412,12 @@ class OpenDict(_BaseFields):
 
 
 @final
-class ClosedDict(_BaseFields):
+class ClosedDict(_BaseDict):
     """A `TypedDict` with `closed=True`."""
 
 
 @final
-class ExtraDict(_BaseFields):
+class ExtraDict(_BaseDict):
     """A `TypedDict` with `extra_items`."""
 
     extra_items: MLIR

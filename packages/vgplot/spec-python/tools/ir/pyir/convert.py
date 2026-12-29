@@ -79,6 +79,13 @@ def _ext_ref(obj: mlir.ExtReference) -> ExtRef:
     return ExtRef(ext=py_identifier_snake(obj.ext), ref=py_identifier(obj.ref))
 
 
+if t.TYPE_CHECKING:
+    # NOTE: Less painful than figuring out overloads for `into_expr`
+    def _from_ref(obj: mlir.Reference | mlir.ExtReference) -> Ref | ExtRef: ...
+else:
+    _from_ref = into_expr
+
+
 @into_expr.register(mlir.Literal)
 def _(obj: mlir.Literal) -> expr.Literal:
     members = tuple(
@@ -171,7 +178,14 @@ def _td_fields(
 @_from_def.register(mlir.OpenDict, mlir.ClosedDict)
 def _(obj: mlir.OpenDict | mlir.ClosedDict, name: PyIdentifier) -> d.OpenDict | d.ClosedDict:
     tp_pyir = d.ClosedDict if obj.__class__ is mlir.ClosedDict else d.OpenDict
-    return tp_pyir(name=name, fields=ds.frozenmap(_td_fields(obj)), doc=obj.doc)
+    return tp_pyir(
+        name=name,
+        fields=ds.frozenmap(_td_fields(obj)),
+        # TODO @dangotbanned: review if this concept is still needed
+        # The hierarchy is not being synthesized, it is provided directly.
+        bases=tuple(_from_ref(base) for base in obj.bases),  # ty: ignore[invalid-argument-type]
+        doc=obj.doc,
+    )
 
 
 @_from_def.register(mlir.ExtraDict)
@@ -180,5 +194,6 @@ def _(obj: mlir.ExtraDict, name: PyIdentifier) -> d.ExtraDict:
         name=name,
         fields=ds.frozenmap(_td_fields(obj)),
         extra_items=into_expr(obj.extra_items),
+        bases=tuple(_from_ref(base) for base in obj.bases),  # ty: ignore[invalid-argument-type]
         doc=obj.doc,
     )

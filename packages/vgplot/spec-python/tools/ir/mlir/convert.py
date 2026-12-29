@@ -71,7 +71,7 @@ def _(obj: jw.Unknown, _owner: DefName, /) -> mlir.Unknown:
 
 
 @_from_json_dispatch.register(jw.Reference)
-def _(obj: jw.Reference, _owner: DefName, /) -> mlir.Reference | mlir.ExtReference:
+def _from_reference(obj: jw.Reference, _owner: DefName, /) -> mlir.Reference | mlir.ExtReference:
     ref = obj.ref
     if ref.startswith(POUND_DEFS):
         return mlir.Reference(ref=ref.removeprefix(POUND_DEFS), doc=obj.description)
@@ -135,7 +135,6 @@ def field(
     return name, mlir.Field(type=out_type.with_doc(""), required=required, doc=doc)
 
 
-# TODO @dangotbanned: Report pyrefly bug for `None` case (failed to narrow after trying the cheap cases)
 @_from_json_dispatch.register(jw.Object)
 def _(
     obj: jw.Object, owner: DefName, /
@@ -147,16 +146,17 @@ def _(
         for f_name, f_type in obj.fields.items()
     )
     doc = obj.description
+    bases = tuple(_from_reference(base, owner) for base in obj.bases)
     match obj.closed, obj.extra_items:
         case (None, None):
-            result = mlir.OpenDict(fields=fields, doc=doc)
+            result = mlir.OpenDict(fields=fields, bases=bases, doc=doc)
         case ("closed", None):
-            result = mlir.ClosedDict(fields=fields, doc=doc)
+            result = mlir.ClosedDict(fields=fields, bases=bases, doc=doc)
         case (None, extra):
             items = from_json(extra, owner)
             if not fields:
                 return mlir.Mapping(type=items, doc=doc)
-            result = mlir.ExtraDict(fields=fields, extra_items=items, doc=doc)
+            result = mlir.ExtraDict(fields=fields, extra_items=items, bases=bases, doc=doc)
         case _:
             msg = f"Cannot combine closed={obj.closed!r} and extra_items={obj.extra_items!r} in {owner!r}\n\n{obj!r}"
             raise TypeError(msg)
