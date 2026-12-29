@@ -7,7 +7,7 @@ from tools import ds
 from tools.dispatch import just_dispatch
 from tools.ident import py_identifier, py_identifier_snake
 from tools.ir.mlir import MLIR, Definition as mlir_Definition, nodes as mlir
-from tools.ir.pyir import definition as d, expr, qualifier as q, value
+from tools.ir.pyir import definition as d, expr, qualifier as q, special, value
 from tools.ir.pyir.base import ExtRef, Ref
 from tools.ir.pyir.field import Field
 
@@ -175,6 +175,16 @@ def _td_fields(
         yield (snake, Field(name=snake, expr=expr, doc=f.doc))
 
 
+def _td_bases(
+    obj: mlir.OpenDict | mlir.ClosedDict | mlir.ExtraDict,
+) -> Iterator[Ref | ExtRef | special.TypedDict]:
+    if bases := obj.bases:
+        for base in bases:
+            yield _from_ref(base)
+    else:
+        yield special.TYPED_DICT
+
+
 @_from_def.register(mlir.OpenDict, mlir.ClosedDict)
 def _(obj: mlir.OpenDict | mlir.ClosedDict, name: PyIdentifier) -> d.OpenDict | d.ClosedDict:
     tp_pyir = d.ClosedDict if obj.__class__ is mlir.ClosedDict else d.OpenDict
@@ -183,7 +193,7 @@ def _(obj: mlir.OpenDict | mlir.ClosedDict, name: PyIdentifier) -> d.OpenDict | 
         fields=ds.frozenmap(_td_fields(obj)),
         # TODO @dangotbanned: review if this concept is still needed
         # The hierarchy is not being synthesized, it is provided directly.
-        bases=tuple(_from_ref(base) for base in obj.bases),  # ty: ignore[invalid-argument-type]
+        bases=tuple(_td_bases(obj)),  # ty: ignore[invalid-argument-type]
         doc=obj.doc,
     )
 
@@ -194,6 +204,6 @@ def _(obj: mlir.ExtraDict, name: PyIdentifier) -> d.ExtraDict:
         name=name,
         fields=ds.frozenmap(_td_fields(obj)),
         extra_items=into_expr(obj.extra_items),
-        bases=tuple(_from_ref(base) for base in obj.bases),  # ty: ignore[invalid-argument-type]
+        bases=tuple(_td_bases(obj)),  # ty: ignore[invalid-argument-type]
         doc=obj.doc,
     )
