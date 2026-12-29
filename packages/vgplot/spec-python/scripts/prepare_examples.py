@@ -1,5 +1,8 @@
 # /// script
 # requires-python = ">=3.12"
+#
+# [tool.ty.environment]
+# root = [".."]
 # ///
 
 from __future__ import annotations

@@ -1,5 +1,8 @@
 # /// script
 # requires-python = ">=3.14"
+#
+# [tool.ty.environment]
+# root = [".."]
 # ///
 """Exposes a CLI for `tools.app.App`."""
 

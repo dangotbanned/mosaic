@@ -300,3 +300,7 @@ rules.import-not-found = "ignore"
 
 [tool.ty.environment]
 python-version = "3.15"
+
+[tool.ty.project-manager]
+project = "uv"
+script  = "uv"

@@ -1,5 +1,13 @@
 # /// script
 # requires-python = ">=3.14"
+# dependencies = [
+#   "griffe>=2.2.0",
+#   "griffe-inherited-docstrings>=1.1.3",
+#   "msgspec[toml]>=0.21.1",
+# ]
+#
+# [tool.ty.environment]
+# root = [".."]
 # ///
 """Update the schema that validates `mosaic-spec.toml`.
 
