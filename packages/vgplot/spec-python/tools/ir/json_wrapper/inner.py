@@ -36,6 +36,9 @@ class _NonRecursiveFieldsBase(base.Struct, forbid_unknown_fields=True):
         name="additionalProperties", default=True
     )
     required: Sequence[str] = field(default_factory=list)
+    # TODO @dangotbanned: Remove fields with "deprecated" annotations from the schema in TS
+    deprecated: str = ""
+    """`CSSStyles` has 73 of these now."""
 
     def __post_init__(self) -> None:
         if doc := self.description:
@@ -62,6 +65,10 @@ class Schema(_NonRecursiveFieldsBase, forbid_unknown_fields=True):
     items: _SchemaFwd | Sequence[_SchemaFwd] | bool = True
     min_items: int = field(name="minItems", default=0)
     max_items: int | None = field(name="maxItems", default=None)
+
+    # TODO @dangotbanned: Utilize the names during conversion
+    x_base_names: Sequence[str] = field(name="x-base-names", default_factory=list)
+    """Extension field for objects with base classes."""
 
 
 @final

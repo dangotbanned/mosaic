@@ -10,14 +10,10 @@
 
 [[sources]]
 id   = "mosaic"
-path = "../../spec/dist/mosaic-schema.json"
+path = "../mosaic-schema-python.json"
 
 [convert.to_mlir]
 ref_unwrap = { Curve = { description = "outer" } }
-
-[[convert.to_mlir.actions]]
-action                         = "remove"
-scope.include.definition.names = ["Spec"]
 
 [[convert.to_mlir.actions]]
 action                         = "new-tree"
@@ -45,17 +41,23 @@ action                         = "new-tree"
 id                             = "typing"
 scope.include.id               = ["mosaic"]
 scope.include.definition.names = [
+  "BinInterval",
+  "ChannelName",
   "ChannelDomainValue",
   "ColorScaleType",
   "ColorScheme",
+  "ColorSchemeCase",                            # Unwrapped in the next action
   "ContinuousScaleType",
   "Curve",
   "DiscreteScaleType",
+  "Facet",
+  "FacetAnchor",
   "Fixed",
   "FrameAnchor",
   "GridInterpolate",
   "Interpolate",
-  "Interval",
+  # "Interval",                                 # accidentally removed ...
+  "LiteralTimeInterval",                        # ... became this guy
   "LabelArrow",
   "MarkerName",
   "PositionScaleType",
@@ -66,6 +68,7 @@ scope.include.definition.names = [
   "StackOffset",
   "StackOrder",
   "SymbolType",
+  "TextOverflow",
   "TipPointer",
   "VectorShape",
 ]
@@ -97,7 +100,7 @@ scope.ref_follow_depth         = 2
 action                         = "new-tree"
 id                             = "transform"
 scope.include.id               = ["mosaic"]
-scope.include.definition.names = ["Transform", "IntervalTransform"]
+scope.include.definition.names = ["Transform", "IntervalTransform", "ArgLagLead"]
 scope.over                     = "descendants"
 # TODO @dangotbanned: Consider lowering this?
 # `TransformField`, `SQLExpression` are already in other modules
@@ -107,7 +110,7 @@ scope.ref_follow_depth         = 10
 action                         = "new-tree"
 id                             = "data"
 scope.include.id               = ["mosaic"]
-scope.include.definition.names = ["DataDefinition", "Data"]
+scope.include.definition.names = ["DataDefinition", "Data", "JSONValue"]
 scope.over                     = "descendants"
 scope.ref_follow_depth         = 1
 
@@ -138,7 +141,14 @@ id                             = "marks"
 scope.include.id               = ["mosaic"]
 # NOTE: `ChannelDomainSort` is reachable from `PlotMark`,
 # but MLIR field order is not deterministic and many things need to align for this to work.
-scope.include.definition.names = ["PlotMark", "ChannelDomainSort"]
+scope.include.definition.names = [
+  "PlotMark",
+  "ChannelDomainSort",
+  "SortOrder",
+  "BaseOptions",
+  "MarkOptions",
+  "ChannelValueIntervalSpec"
+]
 scope.over                     = "descendants"
 scope.ref_follow_depth         = 3
 
@@ -221,13 +231,6 @@ action                          = "as-defs-field"
 scope.include.id                = ["inputs"]
 scope.include.definition.names  = ["Menu"]
 scope.include.child.field_names = ["options"]
-
-[[convert.to_mlir.actions]]
-action                          = "plugin"
-entry_point                     = "scripts.plugins.mlir_actions:fix_tip"
-scope.include.id                = ["marks"]
-scope.include.definition.nodes  = ["ClosedDict"]
-scope.include.child.field_names = ["tip"]
 
 # TODO @dangotbanned: Lower priority parts of `scripts.schema_mod
 # - Simplify `Arg` (TransformSplit)
