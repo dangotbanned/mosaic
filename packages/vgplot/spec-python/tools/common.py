@@ -37,6 +37,15 @@ This term is borrowed from [griffe.Object.canonical_path].
 [griffe.Object.canonical_path]: https://mkdocstrings.github.io/griffe/reference/api/models/#griffe.Object.canonical_path
 """
 
+Base64Str = NewType("Base64Str", str)
+"""A Base64-encoded ASCII string.
+
+The [Get repository content][1] API uses this format and it can be decoded using [`base64.b64decode`][2].
+
+[1]: https://docs.github.com/en/rest/repos/contents?apiVersion=2026-03-10
+[2]: https://docs.python.org/3.15/library/base64.html#base64.b64decode
+"""
+
 type Incomplete = t.Any
 
 type RichRepr = Iterable[tuple[str, t.Any]]

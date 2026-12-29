@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "check": "uv run ruff check",
+    "download:mosaic-schema": "uv run --module scripts.download_mosaic_schema",
     "fmt": "uv run ruff format",
     "generate": "uv run --module scripts.generate_ir && pnpm typecheck",
     "generate:examples": "uv run --module scripts.prepare_examples && pnpm run lint && uv run ty check tests/test_examples && uv run pyrefly check tests/test_examples && uv run pyright tests/test_examples",

@@ -24,6 +24,7 @@ docs   = [
   "rumdl>=0.2.62",
 ]
 gen    = [
+  "niquests>=3.21.6",
   "rich>=15.0.0",
   "rpds-py>=0.30.0",
 ]

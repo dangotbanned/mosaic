@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import functools
 import threading
+from base64 import b64decode as _b64decode
 from collections import deque
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, Literal as L
@@ -17,6 +18,7 @@ if TYPE_CHECKING:
 
     from typing_extensions import TypeForm  # ruff: ignore[deprecated-import]
 
+    from tools.common import Base64Str
     from tools.fs import IntoPath
 
 __all__ = ("convert_json", "deserialize_json", "read_json", "serialize_json", "write_json")
@@ -79,6 +81,11 @@ def write_json(path: IntoPath, obj: Any, *, pretty: bool = False, sort: bool = T
     """Serialize an object to a JSON file."""
     bstring = serialize_json(obj, sort=sort)
     bstring = msgspec.json.format(bstring) if pretty else bstring
+    _write_bytes_as_str(path, bstring)
+
+
+def write_json_base64(path: IntoPath, message: Base64Str | Buffer, /) -> None:
+    bstring = _b64decode(message)
     _write_bytes_as_str(path, bstring)
 
 
