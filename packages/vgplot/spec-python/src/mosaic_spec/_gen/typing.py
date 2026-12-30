@@ -5,8 +5,14 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, Literal as L
 
+from mosaic_spec._gen.params import ParamRef
 from mosaic_spec._typing_compat import TypeAliasType
 
+BinInterval = TypeAliasType(
+    "BinInterval",
+    L["date", "day", "hour", "millisecond", "minute", "month", "number", "second", "year"],
+)
+"""Binning interval names."""
 ChannelName = TypeAliasType(
     "ChannelName",
     L[
@@ -42,7 +48,7 @@ ChannelName = TypeAliasType(
         "z",
     ],
 )
-"""The set of known channel names."""
+"""The built-in encoding channel names."""
 ColorScaleType = TypeAliasType(
     "ColorScaleType",
     L[
@@ -327,6 +333,27 @@ DiscreteScaleType = TypeAliasType("DiscreteScaleType", L["identity", "ordinal"])
 
 - *ordinal* - from discrete inputs to discrete outputs
 - *identity* - do not transform values when encoding"""
+Facet = TypeAliasType("Facet", L["auto", "exclude", "include", "super"] | ParamRef | bool | None)
+FacetAnchor = TypeAliasType(
+    "FacetAnchor",
+    L[
+        "bottom",
+        "bottom-empty",
+        "bottom-left",
+        "bottom-right",
+        "empty",
+        "left",
+        "left-empty",
+        "right",
+        "right-empty",
+        "top",
+        "top-empty",
+        "top-left",
+        "top-right",
+    ]
+    | ParamRef
+    | None,
+)
 Fixed = TypeAliasType("Fixed", L["Fixed"])
 """A symbol indicating a fixed scale domain. A fixed domain is initially determined from data as usual, but subsequently "fixed" so that it does not change over subsequent interactive filtering, ensring stable comparisons."""
 FrameAnchor = TypeAliasType(
@@ -366,6 +393,9 @@ r"""How to interpolate range (output) values for continuous scales; one of:
 - *hsl* - hue, saturation, lightness (HSL; cylindrical sRGB)
 - *hcl* - hue, chroma, perceptual lightness (CIELCh_ab; cylindrical CIELAB)
 - *lab* - perceptual lightness and opponent colors (L\*a\*b\*, CIELAB)"""
+LabelArrow = TypeAliasType(
+    "LabelArrow", (L["auto", "down", "left", "none", "right", "up", False, True] | None)
+)
 TimeIntervalName = TypeAliasType(
     "TimeIntervalName",
     L[
@@ -389,9 +419,6 @@ TimeIntervalName = TypeAliasType(
 )
 """The built-in time intervals; UTC or local time, depending on context. The
 *week* interval is an alias for *sunday*. The *quarter* interval is every three months, and the *half* interval is every six months, aligned at the start of the year."""
-LabelArrow = TypeAliasType(
-    "LabelArrow", (L["auto", "down", "left", "none", "right", "up", False, True] | None)
-)
 MarkerName = TypeAliasType(
     "MarkerName",
     L[
@@ -692,6 +719,20 @@ For stroke (based on [Heman Robinson's research][1]), one of:
 The *hexagon* symbol is also supported.
 
 [1]: https://www.tandfonline.com/doi/abs/10.1080/10618600.2019.1637746"""
+TextOverflow = TypeAliasType(
+    "TextOverflow",
+    L[
+        "clip",
+        "clip-end",
+        "clip-start",
+        "ellipsis",
+        "ellipsis-end",
+        "ellipsis-middle",
+        "ellipsis-start",
+    ]
+    | ParamRef
+    | None,
+)
 TipPointer = TypeAliasType("TipPointer", L["x", "xy", "y"])
 """The pointer mode for the tip; corresponds to pointerX, pointerY, and pointer."""
 VectorShape = TypeAliasType("VectorShape", L["arrow", "spike"])
@@ -699,57 +740,10 @@ VectorShape = TypeAliasType("VectorShape", L["arrow", "spike"])
 
 - *arrow* - a straight line with an open arrowhead at the end (↑)
 - *spike* - an isosceles triangle with a flat base (▲)"""
-ChannelDomainValue = TypeAliasType(
-    "ChannelDomainValue",
-    L[
-        "data",
-        "height",
-        "width",
-        "-ariaLabel",
-        "-data",
-        "-fill",
-        "-fillOpacity",
-        "-fontSize",
-        "-fx",
-        "-fy",
-        "-geometry",
-        "-height",
-        "-href",
-        "-length",
-        "-opacity",
-        "-path",
-        "-r",
-        "-rotate",
-        "-src",
-        "-stroke",
-        "-strokeOpacity",
-        "-strokeWidth",
-        "-symbol",
-        "-text",
-        "-title",
-        "-weight",
-        "-width",
-        "-x",
-        "-x1",
-        "-x2",
-        "-y",
-        "-y1",
-        "-y2",
-        "-z",
-    ]
-    | ChannelName
-    | None,
-)
-"""The available inputs for imputing scale domains. In addition to a named channel, an input may be specified as:
-
-- *data* - impute from mark data
-- *width* - impute from |*x2* - *x1*|
-- *height* - impute from |*y2* - *y1*|
-- null - impute from input order
-
-If the *x* channel is not defined, the *x2* channel will be used instead if available, and similarly for *y* and *y2*; this is useful for marks that implicitly stack. The *data* input is typically used in conjunction with a custom **reduce** function, as when the built-in single-channel reducers are insufficient."""
-Interval = TypeAliasType(
-    "Interval",
+ChannelDomainName = TypeAliasType("ChannelDomainName", ChannelName | L["data", "height", "width"])
+"""A channel name, or an implied one for domain sorting."""
+LiteralTimeInterval = TypeAliasType(
+    "LiteralTimeInterval",
     L[
         "10 years",
         "3 months",
@@ -773,10 +767,6 @@ Interval = TypeAliasType(
     | TimeIntervalName
     | str,
 )
-"""How to partition a continuous range into discrete intervals; one of:
-
-- a named time interval such as *day* (for date intervals)
-- a number (for number intervals), defining intervals at integer multiples of *n*"""
 Reducer = TypeAliasType(
     "Reducer",
     L[
@@ -834,9 +824,57 @@ StackOrder = TypeAliasType(
 - a named stack order method such as *inside-out* or *sum*
 - a field name, for natural order of the corresponding values
 - an array of explicit **z** values in the desired order"""
+ChannelDomainValue = TypeAliasType(
+    "ChannelDomainValue",
+    ChannelDomainName
+    | L[
+        "-ariaLabel",
+        "-data",
+        "-fill",
+        "-fillOpacity",
+        "-fontSize",
+        "-fx",
+        "-fy",
+        "-geometry",
+        "-height",
+        "-href",
+        "-length",
+        "-opacity",
+        "-path",
+        "-r",
+        "-rotate",
+        "-src",
+        "-stroke",
+        "-strokeOpacity",
+        "-strokeWidth",
+        "-symbol",
+        "-text",
+        "-title",
+        "-weight",
+        "-width",
+        "-x",
+        "-x1",
+        "-x2",
+        "-y",
+        "-y1",
+        "-y2",
+        "-z",
+    ]
+    | None,
+)
+"""The available inputs for imputing scale domains. In addition to a named channel, an input may be specified as:
+
+- *data* - impute from mark data
+- *width* - impute from |*x2* - *x1*|
+- *height* - impute from |*y2* - *y1*|
+- null - impute from input order
+
+If the *x* channel is not defined, the *x2* channel will be used instead if available, and similarly for *y* and *y2*; this is useful for marks that implicitly stack. The *data* input is typically used in conjunction with a custom **reduce** function, as when the built-in single-channel reducers are insufficient."""
 
 
 __all__ = (
+    "BinInterval",
+    "ChannelDomainName",
     "ChannelDomainValue",
     "ChannelName",
     "ColorScaleType",
@@ -844,12 +882,14 @@ __all__ = (
     "ContinuousScaleType",
     "Curve",
     "DiscreteScaleType",
+    "Facet",
+    "FacetAnchor",
     "Fixed",
     "FrameAnchor",
     "GridInterpolate",
     "Interpolate",
-    "Interval",
     "LabelArrow",
+    "LiteralTimeInterval",
     "MarkerName",
     "PositionScaleType",
     "ProjectionName",
@@ -861,6 +901,7 @@ __all__ = (
     "StackOrder",
     "StackOrderName",
     "SymbolType",
+    "TextOverflow",
     "TimeIntervalName",
     "TipPointer",
     "VectorShape",

@@ -8,11 +8,9 @@ from typing import Literal as L, NewType
 from mosaic_spec._typing_compat import Required, TypeAliasType, TypedDict
 
 
-class ParamDate(TypedDict, total=False, closed=True):
-    """A Date-valued Param definition."""
+class ParamBase(TypedDict, total=False):
+    """Base properties shared by Param definitions."""
 
-    date: Required[str]
-    """The initial parameter value as an ISO date/time string to be parsed to a Date object."""
     select: L["value"]
     """The type of reactive parameter.
 
@@ -28,6 +26,15 @@ class ParamDate(TypedDict, total=False, closed=True):
 ParamLiteral = TypeAliasType("ParamLiteral", bool | float | str | None)
 """Literal Param values."""
 ParamRef = NewType("ParamRef", str)
+
+
+class ParamDate(ParamBase, closed=True):
+    """A Date-valued Param definition."""
+
+    date: Required[str]
+    """The initial parameter value as an ISO date/time string to be parsed to a Date object."""
+
+
 ParamValue = TypeAliasType("ParamValue", ParamLiteral | Sequence[ParamLiteral | ParamRef])
 """Valid Param values."""
 
@@ -53,19 +60,9 @@ class Selection(TypedDict, total=False, closed=True):
     """
 
 
-class Param(TypedDict, total=False, closed=True):
+class Param(ParamBase, closed=True):
     """A Param definition."""
 
-    select: L["value"]
-    """The type of reactive parameter.
-
-    One of:
-    - `"value"` (default) for a standard `Param`
-    - `"intersect"` for a `Selection` that intersects clauses (logical "and")
-    - `"union"` for a `Selection` that unions clauses (logical "or")
-    - `"single"` for a `Selection` that retains a single clause only
-    - `"crossfilter"` for a cross-filtered intersection `Selection`
-    """
     value: Required[ParamValue]
     """The initial parameter value."""
 
@@ -78,6 +75,7 @@ Params = TypeAliasType("Params", Mapping[str, ParamDefinition])
 
 __all__ = (
     "Param",
+    "ParamBase",
     "ParamDate",
     "ParamDefinition",
     "ParamLiteral",

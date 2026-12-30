@@ -17,7 +17,7 @@ class Options(TypedDict, total=False, closed=True):
     value: Required[Any]
 
 
-class _SearchOpen(TypedDict, total=False):
+class Search(TypedDict, total=False, closed=True):
     """A search input component."""
 
     bind: ParamRef
@@ -32,8 +32,8 @@ class _SearchOpen(TypedDict, total=False):
     """A text search input widget."""
     label: str
     """A text label for this input."""
-    source: str
-    """The name of a database table to use as an autocomplete data source for this widget. Used in conjunction with the `column` property."""
+    source: Sequence[str] | str
+    """The name of a database table to use as an autocomplete data source for this widget, or a schema-qualified table name given as an array of identifiers, such as `["schema", "table"]`. Used in conjunction with the `column` property."""
     type: L["contains", "prefix", "regexp", "suffix"]
     """The type of text search query to perform.
 
@@ -45,7 +45,7 @@ class _SearchOpen(TypedDict, total=False):
     """
 
 
-class _SliderOpen(TypedDict, total=False):
+class Slider(TypedDict, total=False, closed=True):
     """A slider input component."""
 
     bind: ParamRef
@@ -66,8 +66,8 @@ class _SliderOpen(TypedDict, total=False):
     """The minimum slider value."""
     select: L["interval", "point"]
     """The type of selection clause predicate to generate if the **as** option is a Selection. If `'point'` (the default), the selection predicate is an equality check for the slider value. If `'interval'`, the predicate checks an interval from the minimum to the current slider value."""
-    source: str
-    """The name of a database table to use as a data source for this widget. Used in conjunction with the `column` property. The minimum and maximum values of the column determine the slider range."""
+    source: Sequence[str] | str
+    """The name of a database table to use as a data source for this widget, or a schema-qualified table name given as an array of identifiers, such as `["schema", "table"]`. Used in conjunction with the `column` property. The minimum and maximum values of the column determine the slider range."""
     step: float
     """The slider step, the amount to increment between consecutive values."""
     value: float
@@ -76,7 +76,7 @@ class _SliderOpen(TypedDict, total=False):
     """The width of the slider in screen pixels."""
 
 
-class _TableOpen(TypedDict, total=False):
+class Table(TypedDict, total=False, closed=True):
     """A table grid view component."""
 
     align: Mapping[str, L["center", "justify", "left", "right"]]
@@ -87,6 +87,8 @@ class _TableOpen(TypedDict, total=False):
     """A list of column names to include in the table grid. If unspecified, all table columns are included."""
     filter_by: ParamRef
     """A selection to filter the database table indicated by the `from` property."""
+    header: Mapping[str, str]
+    """An object of per-column header labels. Column names should be object keys, which map to the label text to show in place of the column name."""
     height: float
     """The height of the table widget, in pixels."""
     input: Required[L["table"]]
@@ -95,13 +97,13 @@ class _TableOpen(TypedDict, total=False):
     """The maximum width of the table widget, in pixels."""
     row_batch: float
     """The number of rows load in a new batch upon table scroll."""
-    source: Required[ParamRef | str]
-    """The name of a database table to use as a data source for this widget."""
+    source: Required[ParamRef | Sequence[str] | str]
+    """The name of a database table to use as a data source for this widget, or a schema-qualified table name given as an array of identifiers, such as `["schema", "table"]`."""
     width: Mapping[str, float] | float
     """If a number, sets the total width of the table widget, in pixels. If an object, provides per-column pixel width values. Column names should be object keys, mapped to numeric width values."""
 
 
-class _MenuOpen(TypedDict, total=False):
+class Menu(TypedDict, total=False, closed=True):
     """A menu input component."""
 
     bind: ParamRef
@@ -120,22 +122,10 @@ class _MenuOpen(TypedDict, total=False):
     """Required if the database column is an list, this property determines how to match the selected menu option against the list values."""
     options: Sequence[Any | Options]
     """An array of menu options, as literal values or option objects. Option objects have a `value` property and an optional `label` property. If no label is provided, the string-coerced value is used."""
-    source: str
-    """The name of a database table to use as a data source for this widget. Used in conjunction with the `column` property."""
+    source: Sequence[str] | str
+    """The name of a database table to use as a data source for this widget, or a schema-qualified table name given as an array of identifiers, such as `["schema", "table"]`. Used in conjunction with the `column` property."""
     value: Any
     """The initial selected menu value."""
-
-
-class Search(_SearchOpen, closed=True): ...
-
-
-class Slider(_SliderOpen, closed=True): ...
-
-
-class Table(_TableOpen, closed=True): ...
-
-
-class Menu(_MenuOpen, closed=True): ...
 
 
 __all__ = ("Menu", "Options", "Search", "Slider", "Table")

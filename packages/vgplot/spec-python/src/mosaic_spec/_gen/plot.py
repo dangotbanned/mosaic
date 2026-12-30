@@ -21,8 +21,8 @@ if TYPE_CHECKING:
         DiscreteScaleType,
         Fixed,
         Interpolate,
-        Interval,
         LabelArrow,
+        LiteralTimeInterval,
         PositionScaleType,
         ProjectionName,
     )
@@ -40,7 +40,7 @@ class Margins(TypedDict, total=False, closed=True):
     top: ParamRef | float
 
 
-class _PlotAttributesOpen(TypedDict, total=False):
+class PlotAttributes(TypedDict, total=False):
     """Plot attributes."""
 
     align: ParamRef | float
@@ -106,7 +106,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """
     color_n: ParamRef | float
     """For a *quantile* scale, the number of quantiles (creates *n* - 1 thresholds); for a *quantize* scale, the approximate number of thresholds; defaults to 5."""
-    color_nice: Interval | ParamRef | bool | float
+    color_nice: LiteralTimeInterval | ParamRef | bool | float
     """If true, or a tick count or interval, extend the domain to nice round values. Defaults to 1, 2 or 5 times a power of 10 for *linear* scales, and nice time intervals for *utc* and *time* scales. Pass an interval such as
     *minute*, *wednesday* or *month* to specify what constitutes a nice interval.
 
@@ -151,7 +151,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
 
     For quantitative scales only.
     """
-    facet_grid: Interval | ParamRef | Sequence[Any] | bool | str
+    facet_grid: LiteralTimeInterval | ParamRef | Sequence[Any] | bool | str
     """Default axis grid for fx and fy scales; typically set to true to enable."""
     facet_label: ParamRef | str | None
     """Default axis label for fx and fy scales; typically set to null to disable."""
@@ -188,7 +188,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """The extent of the scale's inputs (abstract values). By default inferred from channel values. For ordinal data (strings or booleans), it is an array (or iterable) of values is the desired order, defaulting to natural ascending order."""
     fx_font_variant: ParamRef | str
     """The font-variant attribute for axis ticks; defaults to *tabular-nums* for quantitative axes."""
-    fx_grid: Interval | ParamRef | Sequence[Any] | bool | str
+    fx_grid: LiteralTimeInterval | ParamRef | Sequence[Any] | bool | str
     """Whether to show a grid aligned with the scale's ticks. If true, show a grid with the currentColor stroke; if a string, show a grid with the specified stroke color; if an approximate number of ticks, an interval, or an array of tick values, show corresponding grid lines. See also the grid mark.
 
     For axes only.
@@ -257,7 +257,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """
     fx_tick_spacing: ParamRef | float
     """The desired approximate spacing between adjacent axis ticks, affecting the default **ticks**; defaults to 80 pixels for *x* and *fx*, and 35 pixels for *y* and *fy*."""
-    fx_ticks: Interval | ParamRef | Sequence[Any] | float
+    fx_ticks: LiteralTimeInterval | ParamRef | Sequence[Any] | float
     """The desired approximate number of axis ticks, or an explicit array of tick values, or an interval such as *day* or *month*."""
     fy_align: ParamRef | float
     """How to distribute unused space in the **range** for *point* and *band* scales. A number in [0, 1], such as:
@@ -282,7 +282,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """The extent of the scale's inputs (abstract values). By default inferred from channel values. For ordinal data (strings or booleans), it is an array (or iterable) of values is the desired order, defaulting to natural ascending order."""
     fy_font_variant: ParamRef | str
     """The font-variant attribute for axis ticks; defaults to *tabular-nums* for quantitative axes."""
-    fy_grid: Interval | ParamRef | Sequence[Any] | bool | str
+    fy_grid: LiteralTimeInterval | ParamRef | Sequence[Any] | bool | str
     """Whether to show a grid aligned with the scale's ticks. If true, show a grid with the currentColor stroke; if a string, show a grid with the specified stroke color; if an approximate number of ticks, an interval, or an array of tick values, show corresponding grid lines. See also the grid mark.
 
     For axes only.
@@ -351,7 +351,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """
     fy_tick_spacing: ParamRef | float
     """The desired approximate spacing between adjacent axis ticks, affecting the default **ticks**; defaults to 80 pixels for *x* and *fx*, and 35 pixels for *y* and *fy*."""
-    fy_ticks: Interval | ParamRef | Sequence[Any] | float
+    fy_ticks: LiteralTimeInterval | ParamRef | Sequence[Any] | float
     """The desired approximate number of axis ticks, or an explicit array of tick values, or an interval such as *day* or *month*."""
     grid: ParamRef | bool | str
     """Whether to show a grid aligned with the scale's ticks. If true, show a grid with the currentColor stroke; if a string, show a grid with the specified stroke color; if an approximate number of ticks, an interval, or an array of tick values, show corresponding grid lines. See also the grid mark.
@@ -382,7 +382,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """
     length_exponent: ParamRef | float
     """A power scale's exponent (*e.g.*, 0.5 for sqrt); defaults to 1 for a linear scale. For *pow* scales only."""
-    length_nice: Interval | ParamRef | bool | float
+    length_nice: LiteralTimeInterval | ParamRef | bool | float
     """If true, or a tick count or interval, extend the domain to nice round values. Defaults to 1, 2 or 5 times a power of 10 for *linear* scales, and nice time intervals for *utc* and *time* scales. Pass an interval such as
     *minute*, *wednesday* or *month* to specify what constitutes a nice interval.
 
@@ -441,7 +441,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
 
     For axes and legends only.
     """
-    opacity_nice: Interval | ParamRef | bool | float
+    opacity_nice: LiteralTimeInterval | ParamRef | bool | float
     """If true, or a tick count or interval, extend the domain to nice round values. Defaults to 1, 2 or 5 times a power of 10 for *linear* scales, and nice time intervals for *utc* and *time* scales. Pass an interval such as
     *minute*, *wednesday* or *month* to specify what constitutes a nice interval.
 
@@ -552,7 +552,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """A power scale's exponent (*e.g.*, 0.5 for sqrt); defaults to 1 for a linear scale. For *pow* scales only."""
     r_label: ParamRef | str | None
     """A textual label to show on the axis or legend; if null, show no label. By default the scale label is inferred from channel definitions, possibly with an arrow (↑, →, ↓, or ←) to indicate the direction of increasing value."""
-    r_nice: Interval | ParamRef | bool | float
+    r_nice: LiteralTimeInterval | ParamRef | bool | float
     """If true, or a tick count or interval, extend the domain to nice round values. Defaults to 1, 2 or 5 times a power of 10 for *linear* scales, and nice time intervals for *utc* and *time* scales. Pass an interval such as
     *minute*, *wednesday* or *month* to specify what constitutes a nice interval.
 
@@ -630,7 +630,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """A power scale's exponent (*e.g.*, 0.5 for sqrt); defaults to 1 for a linear scale. For *pow* scales only."""
     x_font_variant: ParamRef | str
     """The font-variant attribute for axis ticks; defaults to *tabular-nums* for quantitative axes."""
-    x_grid: Interval | ParamRef | Sequence[Any] | bool | str
+    x_grid: LiteralTimeInterval | ParamRef | Sequence[Any] | bool | str
     """Whether to show a grid aligned with the scale's ticks. If true, show a grid with the currentColor stroke; if a string, show a grid with the specified stroke color; if an approximate number of ticks, an interval, or an array of tick values, show corresponding grid lines. See also the grid mark.
 
     For axes only.
@@ -660,7 +660,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """The axis **label** position offset (in pixels); default depends on margins and orientation."""
     x_line: ParamRef | bool
     """If true, draw a line along the axis; if false (default), do not."""
-    x_nice: Interval | ParamRef | bool | float
+    x_nice: LiteralTimeInterval | ParamRef | bool | float
     """If true, or a tick count or interval, extend the domain to nice round values. Defaults to 1, 2 or 5 times a power of 10 for *linear* scales, and nice time intervals for *utc* and *time* scales. Pass an interval such as
     *minute*, *wednesday* or *month* to specify what constitutes a nice interval.
 
@@ -714,7 +714,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """
     x_tick_spacing: ParamRef | float
     """The desired approximate spacing between adjacent axis ticks, affecting the default **ticks**; defaults to 80 pixels for *x* and *fx*, and 35 pixels for *y* and *fy*."""
-    x_ticks: Interval | ParamRef | Sequence[Any] | float
+    x_ticks: LiteralTimeInterval | ParamRef | Sequence[Any] | float
     """The desired approximate number of axis ticks, or an explicit array of tick values, or an interval such as *day* or *month*."""
     x_zero: ParamRef | bool
     """Whether the **domain** must include zero. If the domain minimum is positive, it will be set to zero; otherwise if the domain maximum is negative, it will be set to zero.
@@ -762,7 +762,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """A power scale's exponent (*e.g.*, 0.5 for sqrt); defaults to 1 for a linear scale. For *pow* scales only."""
     y_font_variant: ParamRef | str
     """The font-variant attribute for axis ticks; defaults to *tabular-nums* for quantitative axes."""
-    y_grid: Interval | ParamRef | Sequence[Any] | bool | str
+    y_grid: LiteralTimeInterval | ParamRef | Sequence[Any] | bool | str
     """Whether to show a grid aligned with the scale's ticks. If true, show a grid with the currentColor stroke; if a string, show a grid with the specified stroke color; if an approximate number of ticks, an interval, or an array of tick values, show corresponding grid lines. See also the grid mark.
 
     For axes only.
@@ -792,7 +792,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """The axis **label** position offset (in pixels); default depends on margins and orientation."""
     y_line: ParamRef | bool
     """If true, draw a line along the axis; if false (default), do not."""
-    y_nice: Interval | ParamRef | bool | float
+    y_nice: LiteralTimeInterval | ParamRef | bool | float
     """If true, or a tick count or interval, extend the domain to nice round values. Defaults to 1, 2 or 5 times a power of 10 for *linear* scales, and nice time intervals for *utc* and *time* scales. Pass an interval such as
     *minute*, *wednesday* or *month* to specify what constitutes a nice interval.
 
@@ -848,7 +848,7 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """
     y_tick_spacing: ParamRef | float
     """The desired approximate spacing between adjacent axis ticks, affecting the default **ticks**; defaults to 80 pixels for *x* and *fx*, and 35 pixels for *y* and *fy*."""
-    y_ticks: Interval | ParamRef | Sequence[Any] | float
+    y_ticks: LiteralTimeInterval | ParamRef | Sequence[Any] | float
     """The desired approximate number of axis ticks, or an explicit array of tick values, or an interval such as *day* or *month*."""
     y_zero: ParamRef | bool
     """Whether the **domain** must include zero. If the domain minimum is positive, it will be set to zero; otherwise if the domain maximum is negative, it will be set to zero.
@@ -857,17 +857,11 @@ class _PlotAttributesOpen(TypedDict, total=False):
     """
 
 
-class PlotAttributes(_PlotAttributesOpen, closed=True): ...
-
-
-class _PlotOpen(_PlotAttributesOpen):
+class Plot(PlotAttributes, closed=True):
     """A plot component."""
 
     plot: Required[Sequence[PlotInteractor | PlotLegend | PlotMark]]
     """An array of plot marks, interactors, or legends. Marks are graphical elements that make up plot layers. Unless otherwise configured, interactors will use the nearest previous mark as a basis for which data fields to select."""
-
-
-class Plot(_PlotOpen, closed=True): ...
 
 
 __all__ = ("Margins", "Plot", "PlotAttributes")
