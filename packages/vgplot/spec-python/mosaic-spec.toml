@@ -18,7 +18,7 @@ ref_unwrap = { Curve = { description = "outer" } }
 [[convert.to_mlir.actions]]
 action                         = "new-tree"
 id                             = "params"
-scope.include.definition.names = ["ParamDefinition", "Params"]
+scope.include.definition.names = ["ParamDefinition", "Params", "ParamLiteral"]
 scope.over                     = "descendants"
 scope.ref_follow_depth         = 6
 
@@ -116,7 +116,7 @@ scope.ref_follow_depth         = 10
 action                         = "new-tree"
 id                             = "data"
 scope.include.id               = ["mosaic"]
-scope.include.definition.names = ["DataDefinition", "Data", "JSONValue"]
+scope.include.definition.names = ["DataDefinition", "Data", "DataBaseOptions", "JSONValue"]
 scope.over                     = "descendants"
 scope.ref_follow_depth         = 3
 
@@ -155,7 +155,9 @@ scope.include.definition.names = [
   "MarkOptions",
   "ChannelValueIntervalSpec",
   "MarkerOptions",
-  "TipOptions"
+  "TipOptions",
+  "DensityX",
+  "DensityY"
 ]
 scope.over                     = "descendants"
 scope.ref_follow_depth         = 10
