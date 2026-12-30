@@ -116,11 +116,7 @@ class App:
         self._package = pyir.Package.root_package(
             "mosaic_spec",
             fs.MOSAIC_SPEC_INIT,
-            exports={
-                CanonicalPath("mosaic_spec"): "child-modules",
-                CanonicalPath("mosaic_spec._gen"): "child-exports",
-                CanonicalPath("mosaic_spec.spec"): (PyIdentifier("Spec"),),
-            },
+            exports={CanonicalPath("mosaic_spec._gen"): "child-exports"},
         )
         sub_pkg = self._package.with_subpackage("_gen")
 
