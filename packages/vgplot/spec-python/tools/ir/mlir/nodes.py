@@ -251,6 +251,21 @@ class Field(_BaseType):
     def with_type(self, type: MLIR, /) -> Field:  # ruff: ignore[builtin-parameter-shadowing]
         return self.__replace__(type=type)
 
+    def find_replace(self, repl: cabc.Mapping[MLIR, MLIR], /) -> Field:
+        if replaced := repl.get(self):
+            if isinstance(replaced, Field):
+                return replaced
+            msg = (
+                f"A {self.__class__.__name__!r} cannot be replaced with a {replaced.__class__.__name__!r}, got:\n"
+                f"{self!r}\n-> {replaced!r}"
+            )
+            raise TypeError(msg)
+        current = self.type
+        maybe_changed = current.find_replace(repl)
+        if maybe_changed is current:
+            return self
+        return copy_replace(self, type=maybe_changed)
+
 
 @final
 class Mapping(_BaseType):
@@ -282,7 +297,7 @@ class _BaseDict(_HasChildren):
         yield from self.fields.items()
 
     def with_ext_refs(self, ref_map: RefMap, /) -> Self:
-        changes = {}
+        changes: dict[str, ds.FrozenMap[str, Field] | tuple[Reference | ExtReference, ...]] = {}
         changes_fields = {}
         for name, field in self.fields.items():
             field_out = field.with_ext_refs(ref_map)
@@ -303,7 +318,7 @@ class _BaseDict(_HasChildren):
     def find_replace(self, repl: cabc.Mapping[MLIR, MLIR], /) -> Self | MLIR:
         if replaced := repl.get(self):
             return replaced
-        changes = {}
+        changes: dict[str, ds.FrozenMap[str, Field] | tuple[MLIR, ...]] = {}
         if changes_fields := {
             name: out
             for name, field in self.fields.items()
