@@ -219,6 +219,7 @@ extend-safe-fixes                        = [
   "none-not-at-end-of-union",
   "trailing-whitespace",
   "blank-line-with-whitespace",
+  "docstring-summary-without-terminal-punctuation"
 ]
 future-annotations                       = true
 flake8-builtins.ignorelist               = ["format", "input", "id"]
