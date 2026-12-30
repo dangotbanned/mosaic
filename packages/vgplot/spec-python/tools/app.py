@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Literal as L, Protocol, final
 
 from tools import fs, serde
 from tools._rich import get_console, print_path
-from tools.common import CanonicalPath, PyIdentifier, PyIdentifierSnake
+from tools.common import CanonicalPath, PyIdentifierSnake
 from tools.config import MosaicSpecToml
 from tools.ir import json_wrapper as jw, mlir, pyir
 from tools.ir.pyir.dependencies import Resolver
