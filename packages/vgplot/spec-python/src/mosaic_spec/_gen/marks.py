@@ -457,7 +457,7 @@ ChannelDomainValueSpec = TypeAliasType(
 class CurveOptions(CurveAutoOptions, total=False):
     """Options for marks that support curves, such as lines and areas."""
 
-    curve: Curve | ParamRef
+    curve: Curve | ParamRef  # ty: ignore[invalid-typed-dict-field]
     """The curve (interpolation) method for connecting adjacent points.
 
     One of:
@@ -1591,7 +1591,7 @@ class Circle(MarkData, DotBaseOptions, DotXX, DotYY, closed=True):
 
 class Density2DOptions(
     MarkOptions, DotBaseOptions, DotSymbol, TextStyles, Grid2DOptions, total=False
-):
+):  # ty: ignore[inconsistent-mro]
     type: L["cell", "circle", "dot", "hexagon", "text"] | ParamRef
     """The basic mark type to use to render 2D density values. Defaults to a dot mark; cell and text marks are also supported."""
 
@@ -1785,7 +1785,7 @@ class Rect(MarkData, RectOptions, closed=True):
 class RectXOptions(RectOptions, total=False):
     """Options for the rectX mark."""
 
-    x: ChannelValueSpec
+    x: ChannelValueSpec  # ty: ignore[invalid-typed-dict-field]
     """The horizontal position (or length/width) channel, typically bound to the
     *x* scale.
 
@@ -1796,7 +1796,7 @@ class RectXOptions(RectOptions, total=False):
 class RectYOptions(RectOptions, total=False):
     """Options for the rectY mark."""
 
-    y: ChannelValueSpec
+    y: ChannelValueSpec  # ty: ignore[invalid-typed-dict-field]
     """The vertical position (or length/height) channel, typically bound to the
     *y* scale.
 
@@ -2025,7 +2025,8 @@ class WaffleY(MarkData, BarYOptions, WaffleOptions, closed=True):
     """
 
 
-class Density(MarkData, Density2DOptions, closed=True):
+# NOTE: false positive from Density2DOptions's `[inconsistent-mro]`
+class Density(MarkData, Density2DOptions, closed=True):  # ty: ignore[invalid-typed-dict-header]
     """The density mark for 2D densities."""
 
     mark: Required[L["density"]]
@@ -2245,7 +2246,7 @@ class DensityX4(DensityXBase, DensityTextXOptions, closed=True): ...
 class DensityY4(DensityYBase, DensityTextYOptions, closed=True): ...
 
 
-class AxisOptions(GridOptions, MarkOptions, TextOptions, AxisScaleOptions):
+class AxisOptions(GridOptions, MarkOptions, TextOptions, AxisScaleOptions):  # ty: ignore[inconsistent-mro]
     """Options for the axis marks."""
 
 
@@ -2288,11 +2289,13 @@ class Hexbin(MarkData, HexbinOptions, closed=True):
     """A hexbin mark that bins **x** and **y** data into a hexagonal grid and visualizes aggregate functions per bin (e.g., count for binned density). Aggregate functions can be used for fill, stroke, or r (radius) options."""
 
 
-class AxisXOptions(AxisOptions, TickXOptions):
+# NOTE: false positive from AxisOptions's `[inconsistent-mro]`
+class AxisXOptions(AxisOptions, TickXOptions):  # ty: ignore[invalid-typed-dict-header]
     """Options for the axisX and axisFx marks."""
 
 
-class AxisYOptions(AxisOptions, TickYOptions):
+# NOTE: false positive from AxisOptions's `[inconsistent-mro]`
+class AxisYOptions(AxisOptions, TickYOptions):  # ty: ignore[invalid-typed-dict-header]
     """Options for the axisY and axisFy marks."""
 
 
