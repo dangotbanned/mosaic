@@ -415,6 +415,9 @@ class OpenDict(_BaseDict):
 class ClosedDict(_BaseDict):
     """A `TypedDict` with `closed=True`."""
 
+    def to_open(self) -> OpenDict:
+        return OpenDict(fields=self.fields, bases=self.bases, doc=self.doc)
+
 
 @final
 class ExtraDict(_BaseDict):

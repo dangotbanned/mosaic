@@ -198,25 +198,25 @@ preserve_children              = true
 [[convert.to_mlir.actions]]
 action                         = "rename-fields"
 scope.include.id               = ["inputs"]
-scope.include.definition.nodes = ["ClosedDict"]
+scope.include.definition.nodes = ["ClosedDict", "OpenDict"]
 overrides                      = { as = "bind", from = "source" }
 
 [[convert.to_mlir.actions]]
 action                         = "rename-fields"
 scope.include.id               = ["interactors"]
-scope.include.definition.nodes = ["ClosedDict"]
+scope.include.definition.nodes = ["ClosedDict", "OpenDict"]
 overrides                      = { as = "bind" }
 
 [[convert.to_mlir.actions]]
 action                         = "rename-fields"
 scope.include.id               = ["plot_from"]
-scope.include.definition.nodes = ["ClosedDict"]
+scope.include.definition.nodes = ["ClosedDict", "OpenDict"]
 overrides                      = { from = "source" }
 
 [[convert.to_mlir.actions]]
 action                         = "rename-fields"
 scope.include.id               = ["plot_legend"]
-scope.include.definition.nodes = ["ClosedDict"]
+scope.include.definition.nodes = ["ClosedDict", "OpenDict"]
 # TODO @dangotbanned: Propose changing this the "for" override
 # - "plot" means something completely different elsewhere
 # - makes it more complex to translate back to JSON
@@ -226,7 +226,7 @@ overrides                      = { as = "bind", for = "plot" }
 [[convert.to_mlir.actions]]
 action                         = "rename-fields"
 scope.include.id               = ["transform"]
-scope.include.definition.nodes = ["ClosedDict"]
+scope.include.definition.names = ["WindowOptions"]
 overrides                      = { orderby = "order_by", partitionby = "partition_by" }
 
 [[convert.to_mlir.actions]]

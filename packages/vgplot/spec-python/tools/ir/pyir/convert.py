@@ -8,7 +8,7 @@ from tools.dispatch import just_dispatch
 from tools.ident import py_identifier, py_identifier_snake
 from tools.ir.mlir import MLIR, Definition as mlir_Definition, nodes as mlir
 from tools.ir.pyir import definition as d, expr, qualifier as q, special, value
-from tools.ir.pyir.base import ExtRef, Ref
+from tools.ir.pyir.base import ExtRef, Ref, TypedExtRef, TypedRef
 from tools.ir.pyir.field import Field
 
 if t.TYPE_CHECKING:
@@ -175,12 +175,15 @@ def _td_fields(
         yield (snake, Field(name=snake, expr=expr, doc=f.doc))
 
 
-def _td_bases(
-    obj: mlir.OpenDict | mlir.ClosedDict | mlir.ExtraDict,
-) -> Iterator[Ref | ExtRef | special.TypedDict]:
+def _td_bases(obj: mlir.OpenDict | mlir.ClosedDict | mlir.ExtraDict) -> Iterator[d.BaseTD]:
     if bases := obj.bases:
-        for base in bases:
-            yield _from_ref(base)
+        for base_ref in bases:
+            ref = _from_ref(base_ref)
+            yield (
+                TypedRef(ref=ref.ref, type=d.OpenDict)
+                if isinstance(ref, Ref)
+                else TypedExtRef(ext=ref.ext, ref=ref.ref, type=d.OpenDict)
+            )
     else:
         yield special.TYPED_DICT
 
@@ -189,12 +192,7 @@ def _td_bases(
 def _(obj: mlir.OpenDict | mlir.ClosedDict, name: PyIdentifier) -> d.OpenDict | d.ClosedDict:
     tp_pyir = d.ClosedDict if obj.__class__ is mlir.ClosedDict else d.OpenDict
     return tp_pyir(
-        name=name,
-        fields=ds.frozenmap(_td_fields(obj)),
-        # TODO @dangotbanned: review if this concept is still needed
-        # The hierarchy is not being synthesized, it is provided directly.
-        bases=tuple(_td_bases(obj)),  # ty: ignore[invalid-argument-type]
-        doc=obj.doc,
+        name=name, fields=ds.frozenmap(_td_fields(obj)), bases=tuple(_td_bases(obj)), doc=obj.doc
     )
 
 
@@ -204,6 +202,6 @@ def _(obj: mlir.ExtraDict, name: PyIdentifier) -> d.ExtraDict:
         name=name,
         fields=ds.frozenmap(_td_fields(obj)),
         extra_items=into_expr(obj.extra_items),
-        bases=tuple(_td_bases(obj)),  # ty: ignore[invalid-argument-type]
+        bases=tuple(_td_bases(obj)),
         doc=obj.doc,
     )
