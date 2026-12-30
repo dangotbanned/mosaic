@@ -26,7 +26,7 @@ extend-select = [
     "N",        # https://docs.astral.sh/ruff/rules/#pep8-naming-n
     "EM",       # https://docs.astral.sh/ruff/rules/#flake8-errmsg-em
     "S",        # https://docs.astral.sh/ruff/rules/#flake8-bandit-s
-    "security", # https://docs.astral.sh/ruff/rules/?category=security
+    "suspicious", # https://docs.astral.sh/ruff/rules/?category=suspicious
     "undefined-local-with-import-star",
     "suspicious-pickle-usage",
     "magic-value-comparison",
