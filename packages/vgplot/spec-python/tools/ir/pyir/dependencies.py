@@ -123,6 +123,7 @@ _CONSTANT: t.Final[cabc.Mapping[type[PyIR], Dependencies]] = {
     expr.DynExpr: (),
     TypedRef: (),
     Ref: (),
+    expr.CyclicRef: (),
 }
 """Types that always have *the same* dependency.
 
@@ -186,8 +187,8 @@ def _(node: ExtRef | TypedExtRef) -> Dependencies:
     yield _from_ext_ref(node)
 
 
-@_find_deps.register(expr.HomogeneousTuple, Field, expr.ForwardRef)
-def _(node: expr.HomogeneousTuple | Field | expr.ForwardRef) -> Dependencies:
+@_find_deps.register(expr.HomogeneousTuple, Field)
+def _(node: expr.HomogeneousTuple | Field) -> Dependencies:
     return _find_deps(node.expr)
 
 

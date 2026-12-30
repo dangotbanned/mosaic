@@ -6,6 +6,7 @@ import dataclasses
 import typing as t
 from itertools import chain
 from operator import attrgetter
+from warnings import deprecated
 
 from tools.common import PyIdentifier, PyIdentifierSnake, ensure_type
 from tools.ident import py_identifier_snake
@@ -342,9 +343,27 @@ def _synthesize_interactors_hierarchy(app: App) -> None:
     )
 
 
-def run(app: App) -> None:
+@deprecated("Handle this logic in TypeScript instead")
+def synthesize_types(app: App) -> None:
     """Run after typing all references."""
     massage_components(app)
     _synthesize_transform_hierarchy(app)
     _synthesize_data_options(app)
     _synthesize_interactors_hierarchy(app)
+
+
+def _break_json_value_cycle(app: App) -> None:
+    module = app.module("mosaic_spec._gen.data")
+    JSON_VALUE = "JSONValue"
+    json_value = module.get_typed(JSON_VALUE, pyir_d.TypeAlias)
+    union = ensure_type(json_value.expr, pyir_e.Union)
+    tp_cycles = pyir_e.Mapping, pyir_e.Sequence
+    members = tuple(
+        e.__replace__(expr=pyir_e.CyclicRef.from_expr(e.expr)) if isinstance(e, tp_cycles) else e
+        for e in union.members
+    )
+    module.definitions[JSON_VALUE] = json_value.__replace__(expr=union.__replace__(members=members))
+
+
+def run(app: App) -> None:
+    _break_json_value_cycle(app)

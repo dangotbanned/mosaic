@@ -3,9 +3,9 @@ from __future__ import annotations
 import typing as t
 from typing import Literal as L, Self
 
-from tools.common import copy_replace
+from tools.common import PyIdentifier, copy_replace
 from tools.ident import py_identifier_snake
-from tools.ir.pyir.base import Expr, IterExprs, RefRepl, TypeExpr, join_comma, join_or
+from tools.ir.pyir.base import Expr, IterExprs, Ref, RefRepl, TypeExpr, join_comma, join_or
 from tools.models import base
 
 if t.TYPE_CHECKING:
@@ -232,11 +232,28 @@ class NamedTuple(Expr):
 
 
 @t.final
-class ForwardRef(_HasExpr):
-    """A [stringified][1] type expression.
+class CyclicRef(Expr):
+    """A [stringified][1] type expression, that directly references the outer definition.
+
+    This is a greatly reduced subset of [`ForwardRef`][2] that actively discards the dependency
+    represented in the original reference.
+
+    ## Important
+    Codegen assumes that Ruff's [`runtime-string-union`][3] rule is enabled, as the autofix repairs `"Foo" | None`.
 
     [1]: https://typing.python.org/en/latest/spec/annotations.html#string-annotations
+    [2]: https://docs.python.org/3/library/annotationlib.html#annotationlib.ForwardRef
+    [3]: https://docs.astral.sh/ruff/rules/runtime-string-union/
     """
 
+    ref: PyIdentifier
+
     def __str__(self) -> TypeExpr:
-        return TypeExpr(f'"{self.expr}"')
+        return TypeExpr(f'"{self.ref}"')
+
+    @classmethod
+    def from_expr(cls, expr: Ref | Expr, /) -> CyclicRef:
+        if not isinstance(expr, Ref):
+            msg = f"{cls.__name__!r} does not yet support forward references to {expr.__class__.__name__!r}, got:\n{expr!r}"
+            raise NotImplementedError(msg)
+        return CyclicRef(ref=expr.ref)
