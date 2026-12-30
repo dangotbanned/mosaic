@@ -33,7 +33,7 @@ scope.include.definition.names = ["AggregateExpression", "SQLExpression"]
 action                         = "new-tree"
 id                             = "_typing"
 scope.include.id               = ["mosaic"]
-scope.include.definition.names = ["TransformField"]
+scope.include.definition.names = ["TransformField", "ArgLagLead"]
 into_ext_ref                   = { "SQLExpression" = "expression", "Transform" = "transform" }
 
 [[convert.to_mlir.actions]]
@@ -100,13 +100,7 @@ scope.ref_follow_depth         = 2
 action                         = "new-tree"
 id                             = "transform"
 scope.include.id               = ["mosaic"]
-scope.include.definition.names = [
-  "Transform",
-  "IntervalTransform",
-  "ArgLagLead",
-  "WindowOptions",
-  "FrameExclude"
-]
+scope.include.definition.names = ["Transform", "IntervalTransform", "WindowOptions", "FrameExclude"]
 scope.over                     = "descendants"
 # TODO @dangotbanned: Consider lowering this?
 # `TransformField`, `SQLExpression` are already in other modules
