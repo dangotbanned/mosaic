@@ -135,7 +135,6 @@ class App:
                 )
             if not quiet:
                 self._package._summarize_into_pyir()
-            self._run_pyir_plugins(quiet=quiet)
             if not quiet:
                 get_console().rule()
 
