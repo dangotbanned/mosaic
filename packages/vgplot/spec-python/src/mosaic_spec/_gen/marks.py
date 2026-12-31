@@ -454,10 +454,10 @@ ChannelDomainValueSpec = TypeAliasType(
 """How to derive a scale's domain from a channel's values."""
 
 
-class CurveOptions(CurveAutoOptions, total=False):
+class CurveOptions(TypedDict, total=False):
     """Options for marks that support curves, such as lines and areas."""
 
-    curve: Curve | ParamRef  # ty: ignore[invalid-typed-dict-field]
+    curve: Curve | ParamRef
     """The curve (interpolation) method for connecting adjacent points.
 
     One of:
@@ -481,6 +481,13 @@ class CurveOptions(CurveAutoOptions, total=False):
     - *step* - a piecewise constant function where *y* changes at the midpoint of *x*
     - *step-after* - a piecewise constant function where *y* changes after *x*
     - *step-before* - a piecewise constant function where *x* changes after *y*
+    """
+
+    tension: ParamRef | float
+    """The tension option only has an effect on bundle, cardinal and Catmull-Rom splines (*bundle*, *cardinal*, *cardinal-open*, *cardinal-closed*,
+    *catmull-rom*, *catmull-rom-open*, and *catmull-rom-closed*). For bundle splines, it corresponds to [beta][1]; for cardinal splines, [tension][2]; for Catmull-Rom splines, [alpha][3].
+
+    [1]: https://d3js.org/d3-shape/curve#curveBundle_beta [2]: https://d3js.org/d3-shape/curve#curveCardinal_tension [3]: https://d3js.org/d3-shape/curve#curveCatmullRom_alpha
     """
 
 
@@ -1589,9 +1596,7 @@ class Circle(MarkData, DotBaseOptions, DotXX, DotYY, closed=True):
     """Like dot, except that the **symbol** option is set to *circle*."""
 
 
-class Density2DOptions(
-    MarkOptions, DotBaseOptions, DotSymbol, TextStyles, Grid2DOptions, total=False
-):  # ty: ignore[inconsistent-mro]
+class Density2DOptions(DotBaseOptions, DotSymbol, TextStyles, Grid2DOptions, total=False):
     type: L["cell", "circle", "dot", "hexagon", "text"] | ParamRef
     """The basic mark type to use to render 2D density values. Defaults to a dot mark; cell and text marks are also supported."""
 
@@ -2025,8 +2030,7 @@ class WaffleY(MarkData, BarYOptions, WaffleOptions, closed=True):
     """
 
 
-# NOTE: false positive from Density2DOptions's `[inconsistent-mro]`
-class Density(MarkData, Density2DOptions, closed=True):  # ty: ignore[invalid-typed-dict-header]
+class Density(MarkData, Density2DOptions, closed=True):
     """The density mark for 2D densities."""
 
     mark: Required[L["density"]]
@@ -2246,7 +2250,7 @@ class DensityX4(DensityXBase, DensityTextXOptions, closed=True): ...
 class DensityY4(DensityYBase, DensityTextYOptions, closed=True): ...
 
 
-class AxisOptions(GridOptions, MarkOptions, TextOptions, AxisScaleOptions):  # ty: ignore[inconsistent-mro]
+class AxisOptions(GridOptions, TextOptions, AxisScaleOptions):
     """Options for the axis marks."""
 
 
@@ -2289,13 +2293,11 @@ class Hexbin(MarkData, HexbinOptions, closed=True):
     """A hexbin mark that bins **x** and **y** data into a hexagonal grid and visualizes aggregate functions per bin (e.g., count for binned density). Aggregate functions can be used for fill, stroke, or r (radius) options."""
 
 
-# NOTE: false positive from AxisOptions's `[inconsistent-mro]`
-class AxisXOptions(AxisOptions, TickXOptions):  # ty: ignore[invalid-typed-dict-header]
+class AxisXOptions(AxisOptions, TickXOptions):
     """Options for the axisX and axisFx marks."""
 
 
-# NOTE: false positive from AxisOptions's `[inconsistent-mro]`
-class AxisYOptions(AxisOptions, TickYOptions):  # ty: ignore[invalid-typed-dict-header]
+class AxisYOptions(AxisOptions, TickYOptions):
     """Options for the axisY and axisFy marks."""
 
 
