@@ -1217,7 +1217,7 @@ class RasterOptions(Grid2DOptions, MarkOptions, total=False):
     """
 
 
-class RectOptions(MarkOptions, InsetOptions, RectCornerOptions, StackOptions, total=False):
+class RectBaseOptions(MarkOptions, InsetOptions, RectCornerOptions, StackOptions, total=False):
     """Options for the rect mark."""
 
     interval: LiteralTimeInterval | ParamRef
@@ -1229,17 +1229,6 @@ class RectOptions(MarkOptions, InsetOptions, RectCornerOptions, StackOptions, to
 
     Setting this option disables the implicit stack transform (stackX for rectX, or stackY for rectY).
     """
-    x: ChannelValueIntervalSpec
-    """The horizontal position (or length/width) channel, typically bound to the
-    *x* scale.
-
-    If an **interval** is specified, then **x1** and **x2** are derived from
-    **x**, representing the lower and upper bound of the containing interval, respectively. For example, for a vertical bar chart of items sold by day:
-
-    ```js Plot.rectY(sales, {x: "date", interval: "day", y2: "items"}) ```
-
-    If *x* represents ordinal values, use a bar or cell mark instead.
-    """
     x1: ChannelValueSpec
     """The required primary (starting, often left) horizontal position channel, typically bound to the *x* scale. Setting this option disables the rectX mark's implicit stackX transform.
 
@@ -1249,17 +1238,6 @@ class RectOptions(MarkOptions, InsetOptions, RectCornerOptions, StackOptions, to
     """The required secondary (ending, often right) horizontal position channel, typically bound to the *x* scale. Setting this option disables the rectX mark's implicit stackX transform.
 
     If *x* represents ordinal values, use a bar or cell mark instead.
-    """
-    y: ChannelValueIntervalSpec
-    """The vertical position (or length/height) channel, typically bound to the
-    *y* scale.
-
-    If an **interval** is specified, then **y1** and **y2** are derived from
-    **y**, representing the lower and upper bound of the containing interval, respectively. For example, for a horizontal bar chart of items sold by day:
-
-    ```js Plot.rectX(sales, {y: "date", interval: "day", x2: "items"}) ```
-
-    If *y* represents ordinal values, use a bar or cell mark instead.
     """
     y1: ChannelValueSpec
     """The required primary (starting, often bottom) vertical position channel, typically bound to the *y* scale. Setting this option disables the rectY mark's implicit stackY transform.
@@ -1271,6 +1249,37 @@ class RectOptions(MarkOptions, InsetOptions, RectCornerOptions, StackOptions, to
 
     If *y* represents ordinal values, use a bar or cell mark instead.
     """
+
+
+class RectYX(TypedDict, total=False):
+    x: ChannelValueIntervalSpec
+    """The horizontal position (or length/width) channel, typically bound to the
+    *x* scale.
+
+    If an **interval** is specified, then **x1** and **x2** are derived from
+    **x**, representing the lower and upper bound of the containing interval, respectively. For example, for a vertical bar chart of items sold by day:
+
+    ```js Plot.rectY(sales, {x: "date", interval: "day", y2: "items"}) ```
+
+    If *x* represents ordinal values, use a bar or cell mark instead.
+    """
+
+
+class RectXY(TypedDict, total=False):
+    y: ChannelValueIntervalSpec
+    """The vertical position (or length/height) channel, typically bound to the
+    *y* scale.
+
+    If an **interval** is specified, then **y1** and **y2** are derived from
+    **y**, representing the lower and upper bound of the containing interval, respectively. For example, for a horizontal bar chart of items sold by day:
+
+    ```js Plot.rectX(sales, {y: "date", interval: "day", x2: "items"}) ```
+
+    If *y* represents ordinal values, use a bar or cell mark instead.
+    """
+
+
+class RectOptions(RectBaseOptions, RectYX, RectXY, total=False): ...
 
 
 class RegressionOptions(MarkOptions, total=False):
@@ -1787,10 +1796,10 @@ class Rect(MarkData, RectOptions, closed=True):
     """
 
 
-class RectXOptions(RectOptions, total=False):
+class RectXOptions(RectBaseOptions, RectXY, total=False):
     """Options for the rectX mark."""
 
-    x: ChannelValueSpec  # ty: ignore[invalid-typed-dict-field]
+    x: ChannelValueSpec
     """The horizontal position (or length/width) channel, typically bound to the
     *x* scale.
 
@@ -1798,10 +1807,10 @@ class RectXOptions(RectOptions, total=False):
     """
 
 
-class RectYOptions(RectOptions, total=False):
+class RectYOptions(RectBaseOptions, RectYX, total=False):
     """Options for the rectY mark."""
 
-    y: ChannelValueSpec  # ty: ignore[invalid-typed-dict-field]
+    y: ChannelValueSpec
     """The vertical position (or length/height) channel, typically bound to the
     *y* scale.
 
