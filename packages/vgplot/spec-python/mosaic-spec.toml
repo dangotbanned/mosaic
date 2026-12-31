@@ -229,10 +229,6 @@ scope.include.id                = ["inputs"]
 scope.include.definition.names  = ["Menu"]
 scope.include.child.field_names = ["options"]
 
-# TODO @dangotbanned: Lower priority parts of `scripts.schema_mod
-# - Simplify `Arg` (TransformSplit)
-# - Add `MarkData(Optional)` (SpecDeduplicate)
-
 [convert.to_pyir]
 name.aliases.typing = { Annotated = "A", Literal = "L" }
 name.format_base    = "_{name}Open"
