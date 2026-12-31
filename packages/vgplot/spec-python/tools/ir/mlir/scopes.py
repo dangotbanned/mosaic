@@ -50,10 +50,6 @@ _HAS_FIELDS: Final = mlir.ClosedDict, mlir.ExtraDict, mlir.OpenDict
 is_inner_fields: Callable[[Definition[Any]], TypeIs[Definition[HasFields]]] = inner_type_is(
     mlir.ClosedDict, mlir.ExtraDict, mlir.OpenDict
 )
-is_inner_union: Callable[[Definition[Any]], TypeIs[Definition[mlir.Union]]] = inner_type_is(
-    mlir.Union
-)
-
 
 class Matcher:
     __slots__ = ("child", "definition", "field", "id", "ref_follow_depth")

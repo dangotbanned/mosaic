@@ -29,13 +29,6 @@ class AsDefs(_Base[L["children"]], frozen=True, kw_only=True, forbid_unknown_fie
     """Lift one or more anonymous types, within a union, into new definitions."""
 
     scope: scopes.Children = field(default_factory=scopes.Children)
-    discriminator: str = ""
-    """The name of a discriminator field, if this action targets a [discriminated union][1].
-
-    Each member will be named based on the single literal type allowed for this field.
-
-    [1]: https://www.typescriptlang.org/docs/handbook/2/narrowing.html#discriminated-unions
-    """
 
 
 @final
@@ -73,16 +66,6 @@ class NewTree(
 
 
 @final
-class Remove(_Base[L["definitions"]], frozen=True, kw_only=True, forbid_unknown_fields=True):
-    """Remove matching definitions, without replacement."""
-
-    scope: scopes.Defs = field(default_factory=scopes.Defs)
-    # NOTE: Option is a possible candidate for a plugin
-    preserve_children: bool = False
-    """If the target definition is a union, substitute references to it with refs to the children."""
-
-
-@final
 class RenameFields(_Base[L["definitions"]], frozen=True, kw_only=True, forbid_unknown_fields=True):
     """Rename fields that match a name provided in `overrides`."""
 
@@ -114,4 +97,4 @@ class Plugin(_Base[IterOver], frozen=True, kw_only=True, forbid_unknown_fields=T
     """Namespace for arbitrary data passed to the plugin."""
 
 
-type Action = AsDefs | AsDefsField | NewTree | Remove | RenameFields | Plugin
+type Action = AsDefs | AsDefsField | NewTree | RenameFields | Plugin

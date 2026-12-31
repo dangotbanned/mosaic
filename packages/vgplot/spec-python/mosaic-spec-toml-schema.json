@@ -10,11 +10,6 @@
             "as-defs"
           ]
         },
-        "discriminator": {
-          "default": "",
-          "description": "The name of a discriminator field, if this action targets a [discriminated union][1].\n\nEach member will be named based on the single literal type allowed for this field.\n\n[1]: https://www.typescriptlang.org/docs/handbook/2/narrowing.html#discriminated-unions",
-          "type": "string"
-        },
         "scope": {
           "$ref": "#/$defs/scopes.Children"
         }
@@ -108,31 +103,6 @@
         "entry_point"
       ],
       "title": "Plugin",
-      "type": "object"
-    },
-    "actions.Remove": {
-      "additionalProperties": false,
-      "description": "Remove matching definitions, without replacement.",
-      "properties": {
-        "action": {
-          "description": "Remove matching definitions, without replacement.",
-          "enum": [
-            "remove"
-          ]
-        },
-        "preserve_children": {
-          "default": false,
-          "description": "If the target definition is a union, substitute references to it with refs to the children.",
-          "type": "boolean"
-        },
-        "scope": {
-          "$ref": "#/$defs/scopes.Defs"
-        }
-      },
-      "required": [
-        "action"
-      ],
-      "title": "Remove",
       "type": "object"
     },
     "actions.RenameFields": {
@@ -509,9 +479,6 @@
                 "$ref": "#/$defs/actions.NewTree"
               },
               {
-                "$ref": "#/$defs/actions.Remove"
-              },
-              {
                 "$ref": "#/$defs/actions.RenameFields"
               },
               {
@@ -524,7 +491,6 @@
                 "as-defs-field": "#/$defs/actions.AsDefsField",
                 "new-tree": "#/$defs/actions.NewTree",
                 "plugin": "#/$defs/actions.Plugin",
-                "remove": "#/$defs/actions.Remove",
                 "rename-fields": "#/$defs/actions.RenameFields"
               },
               "propertyName": "action"

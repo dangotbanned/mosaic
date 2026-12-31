@@ -17,7 +17,7 @@ from tools.ir.mlir.common import into_name_map, into_ref_map, sort_key_mlir_dict
 from tools.ir.mlir.definition import Definition
 from tools.ir.mlir.nodes import ClosedDict, Union
 from tools.ir.mlir.root import Root
-from tools.ir.mlir.scopes import Matcher, is_inner_union
+from tools.ir.mlir.scopes import Matcher
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence, Set
@@ -250,70 +250,15 @@ class NewTree[O: L["definitions", "descendants"]](_MultiOver[O]):
         return take
 
 
-class Remove(_Base[L["definitions"]]):
-    __slots__ = ("preserve_children",)
-    preserve_children: bool
-
-    @property
-    def over(self) -> L["definitions"]:
-        return "definitions"
-
-    def _replace_with_children(
-        self, roots: RootsMut, defs_removed: dict[DefName, Definition[nodes.Union]]
-    ) -> Iterator[Root]:
-        is_disjoint: Callable[[Iterable[DefName]], bool] = defs_removed.keys().isdisjoint
-        explain = f"TODO: Support non-union types in {self.kind!r} w/ `preserve_children=True`"
-        for root in roots:
-            if has_stale_refs := [
-                def_name
-                for def_name, defn in root.def_items()
-                if (refs := defn.refs) and not is_disjoint({ref.ref for ref in refs})
-            ]:
-                for def_name in has_stale_refs:
-                    stale_inner = ensure_type(
-                        root[def_name].inner, nodes.Union, name=def_name, explain=explain
-                    )
-                    new_members = deque()
-                    for member in stale_inner.members:
-                        if isinstance(member, nodes.Reference) and (
-                            found := defs_removed.get(member.ref)
-                        ):
-                            new_members.extend(found.inner.members)
-                        else:
-                            new_members.append(member)
-                    root.replace(def_name, stale_inner.__replace__(members=tuple(new_members)))
-            yield root
-
-    def run(self, roots: RootsMut) -> Iterator[Root]:
-        matcher = self.matcher
-        defs_removed: dict[DefName, Definition[nodes.Union]] = {}
-        for root in roots:
-            if matcher.id.matches(root.id):
-                for def_name in tuple(name for name, _ in matcher.matching_definitions(root)):
-                    removed = root.pop(def_name)
-                    if self.preserve_children and is_inner_union(removed):
-                        defs_removed[def_name] = removed
-        if defs_removed:
-            yield from self._replace_with_children(roots, defs_removed)
-        else:
-            yield from roots
-
-    def __init__(self, matcher: Matcher, *, preserve_children: bool) -> None:
-        self.matcher = matcher
-        self.preserve_children = preserve_children
-
-
 class AsDefs(_Base[L["children"]]):
-    __slots__ = ("discriminator",)
-    discriminator: str
+    __slots__ = ()
 
     @property
     def over(self) -> L["children"]:
         return "children"
 
-    def __init__(self, matcher: Matcher, discriminator: str) -> None:
+    def __init__(self, matcher: Matcher) -> None:
         self.matcher = matcher
-        self.discriminator = discriminator
 
     def run(self, roots: RootsMut) -> Iterator[Root]:
         matcher = self.matcher
@@ -330,29 +275,11 @@ class AsDefs(_Base[L["children"]]):
             defn_inner = ensure_type(
                 defn.inner, Union, explain=f"TODO: Support non-union parent types in {self.kind!r}"
             )
-            if self.discriminator:
-                it = self._name_via_discriminator(def_name, defn_inner, children)
-            else:
-                it = self._name_infer(def_name, defn_inner, children)
+            it = self._name_infer(def_name, defn_inner, children)
             new_defs.update(((name, Definition.from_mlir(node)) for name, node in it))
         if new_defs:
             root.definitions.update(new_defs)
         return root
-
-    def _name_via_discriminator(
-        self, def_name: DefName, defn_inner: Union, children: Iterable[MLIR]
-    ) -> Iterator[tuple[DefName, MLIR]]:
-        field = self.discriminator
-        new_members = []
-        for child in children:
-            field_type = ensure_type(
-                ensure_type(child, ClosedDict).fields[field].type, nodes.Literal
-            )
-            value = str(field_type.members[0])
-            name = f"{def_name}{value[0].upper()}{value[1:]}"
-            new_members.append(nodes.ref(name))
-            yield name, child.with_doc(defn_inner.doc)
-        yield def_name, defn_inner.__replace__(members=tuple(new_members))
 
     def _name_infer(
         self, def_name: DefName, defn_inner: Union, children: Iterable[MLIR]
@@ -373,17 +300,6 @@ class AsDefs(_Base[L["children"]]):
             new_members.append(nodes.ref(name))
             yield name, child.with_doc(defn_inner.doc)
         yield def_name, defn_inner.__replace__(members=tuple(new_members))
-
-    def _name_children(
-        self, def_name: DefName, children: Iterable[MLIR]
-    ) -> Iterator[tuple[DefName, MLIR]]:
-        field = self.discriminator
-        for child in children:
-            field_type = ensure_type(
-                ensure_type(child, nodes.ClosedDict).fields[field].type, nodes.Literal
-            )
-            value = str(field_type.members[0])
-            yield f"{def_name}{value[0].upper()}{value[1:]}", child
 
 
 class AsDefsField(_Base[L["children"]]):
@@ -500,12 +416,10 @@ def rename_fields_error(
 def from_config(configs: Sequence[cfg.Action], /) -> Iterator[tuple[int, Action]]:
     for idx, config in enumerate(configs):
         match config:
-            case cfg.Remove(scope=scope, preserve_children=preserve):
-                item = Remove(Matcher.from_scopes(scope), preserve_children=preserve)
             case cfg.NewTree(scope=scope, id=id, into_ext_ref=into_ext_ref):
                 item = NewTree(Matcher.from_scopes(scope), scope.over, id, into_ext_ref)
-            case cfg.AsDefs(scope=scope, discriminator=discriminator):
-                item = AsDefs(Matcher.from_scopes(scope), discriminator)
+            case cfg.AsDefs(scope=scope):
+                item = AsDefs(Matcher.from_scopes(scope))
             case cfg.RenameFields(scope=scope, overrides=overrides):
                 item = RenameFields(Matcher.from_scopes(scope), overrides)
             case cfg.AsDefsField(scope=scope):
