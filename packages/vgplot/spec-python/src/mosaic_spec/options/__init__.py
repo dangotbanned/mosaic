@@ -6,6 +6,7 @@ Here, some of the internals are exposed under an experimental namespace to make 
 
 from __future__ import annotations
 
+from mosaic_spec.options.data import Data
 from mosaic_spec.options.marks import (
     Area,
     AreaX,
@@ -94,6 +95,7 @@ __all__ = (
     "CellY",
     "Circle",
     "Contour",
+    "Data",
     "DelaunayLink",
     "DelaunayMesh",
     "DenseLine",
