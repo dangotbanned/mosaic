@@ -1,12 +1,10 @@
 import collections.abc as cabc
-import typing as t
-from typing import Annotated as A, Literal as L, final
+from typing import Literal as L, final
 
-import msgspec
 from msgspec import field
 
 from tools.config import scopes
-from tools.config.typing import ENTRY_POINT_PATTERN, IterOver
+from tools.config.typing import IterOver
 from tools.ident import kebab_case
 from tools.models.base import DefName, FrozenStruct, IdName
 
@@ -74,27 +72,4 @@ class RenameFields(_Base[L["definitions"]], frozen=True, kw_only=True, forbid_un
     """A mapping from old name to new name."""
 
 
-@final
-class Plugin(_Base[IterOver], frozen=True, kw_only=True, forbid_unknown_fields=True):
-    """You're on your own, jim."""
-
-    scope: scopes.Plugin = field(default_factory=scopes.Plugin)
-    entry_point: A[str, msgspec.Meta(pattern=ENTRY_POINT_PATTERN["json"])]
-    """The path to the plugin definition.
-
-    Uses a pattern adapted from [entry-points], restricted to the following forms:
-
-    ```py
-    "package.module:attribute"
-    "package.module:object.attribute"
-    ```
-
-    [entry-points]: https://packaging.python.org/en/latest/specifications/entry-points/
-    """
-    extra: A[
-        cabc.Mapping[str, t.Any], msgspec.Meta(extra_json_schema={"additionalProperties": True})
-    ] = field(default_factory=dict)
-    """Namespace for arbitrary data passed to the plugin."""
-
-
-type Action = AsDefs | AsDefsField | NewTree | RenameFields | Plugin
+type Action = AsDefs | AsDefsField | NewTree | RenameFields

@@ -112,8 +112,8 @@ For color, one of:
 Other scale types:
 
 - *identity* - do not transform values when encoding"""
-ColorScheme = TypeAliasType(
-    "ColorScheme",
+ColorSchemeCase = TypeAliasType(
+    "ColorSchemeCase",
     L[
         "Accent",
         "Blues",
@@ -166,121 +166,9 @@ ColorScheme = TypeAliasType(
         "YlGnBu",
         "YlOrBr",
         "YlOrRd",
-        "accent",
-        "blues",
-        "brbg",
-        "bugn",
-        "bupu",
-        "burd",
-        "buylrd",
-        "category10",
-        "cividis",
-        "cool",
-        "cubehelix",
-        "dark2",
-        "gnbu",
-        "greens",
-        "greys",
-        "inferno",
-        "magma",
-        "observable10",
-        "oranges",
-        "orrd",
-        "paired",
-        "pastel1",
-        "pastel2",
-        "piyg",
-        "plasma",
-        "prgn",
-        "pubu",
-        "pubugn",
-        "puor",
-        "purd",
-        "purples",
-        "rainbow",
-        "rdbu",
-        "rdgy",
-        "rdpu",
-        "rdylbu",
-        "rdylgn",
-        "reds",
-        "set1",
-        "set2",
-        "set3",
-        "sinebow",
-        "spectral",
-        "tableau10",
-        "turbo",
-        "viridis",
-        "warm",
-        "ylgn",
-        "ylgnbu",
-        "ylorbr",
-        "ylorrd",
     ],
 )
-"""The built-in color schemes. For categorical data, one of:
-
-- *Accent* - eight colors
-- *Category10* - ten colors
-- *Dark2* - eight colors
-- *Observable10* (default) - ten colors
-- *Paired* - twelve paired colors
-- *Pastel1* - nine colors
-- *Pastel2* - eight colors
-- *Set1* - nine colors
-- *Set2* - eight colors
-- *Set3* - twelve colors
-- *Tableau10* - ten colors
-
-For diverging data, one of:
-
-- *BrBG* - from brown to white to blue-green
-- *PRGn* - from purple to white to green
-- *PiYG* - from pink to white to yellow-green
-- *PuOr* - from purple to white to orange
-- *RdBu* (default) - from red to white to blue
-- *RdGy* - from red to white to gray
-- *RdYlBu* - from red to yellow to blue
-- *RdYlGn* - from red to yellow to green
-- *Spectral* - from red to blue, through the spectrum
-- *BuRd* - from blue to white to red
-- *BuYlRd* - from blue to yellow to red
-
-For sequential data, one of:
-
-- *Blues* - from white to blue
-- *Greens* - from white to green
-- *Greys* - from white to gray
-- *Oranges* - from white to orange
-- *Purples* - from white to purple
-- *Reds* - from white to red
-- *Turbo* (default) - from blue to red, through the spectrum
-- *Viridis* - from blue to green to yellow
-- *Magma* - from purple to orange to yellow
-- *Inferno* - from purple to orange to yellow
-- *Plasma* - from purple to orange to yellow
-- *Cividis* - from blue to yellow
-- *Cubehelix* - from black to white, rotating hue
-- *Warm* - from purple to green, through warm hues
-- *Cool* - from green to to purple, through cool hues
-- *BuGn* - from light blue to dark green
-- *BuPu* - from light blue to dark purple
-- *GnBu* - from light green to dark blue
-- *OrRd* - from light orange to dark red
-- *PuBu* - from light purple to dark blue
-- *PuBuGn* - from light purple to blue to dark green
-- *PuRd* - from light purple to dark red
-- *RdPu* - from light red to dark purple
-- *YlGn* - from light yellow to dark green
-- *YlGnBu* - from light yellow to green to dark blue
-- *YlOrBr* - from light yellow to orange to dark brown
-- *YlOrRd* - from light yellow to orange to dark red
-
-For cyclical data, one of:
-
-- *Rainbow* (default) - the less-angry rainbow color scheme
-- *Sinebow* - Bumgardner and Loyd's “sinebow” scheme"""
+"""The built-in color schemes, cased."""
 ContinuousScaleType = TypeAliasType(
     "ContinuousScaleType", L["identity", "linear", "log", "pow", "sqrt", "symlog", "time", "utc"]
 )
@@ -742,6 +630,125 @@ VectorShape = TypeAliasType("VectorShape", L["arrow", "spike"])
 - *spike* - an isosceles triangle with a flat base (▲)"""
 ChannelDomainName = TypeAliasType("ChannelDomainName", ChannelName | L["data", "height", "width"])
 """A channel name, or an implied one for domain sorting."""
+ColorScheme = TypeAliasType(
+    "ColorScheme",
+    ColorSchemeCase
+    | L[
+        "accent",
+        "blues",
+        "brbg",
+        "bugn",
+        "bupu",
+        "burd",
+        "buylrd",
+        "category10",
+        "cividis",
+        "cool",
+        "cubehelix",
+        "dark2",
+        "gnbu",
+        "greens",
+        "greys",
+        "inferno",
+        "magma",
+        "observable10",
+        "oranges",
+        "orrd",
+        "paired",
+        "pastel1",
+        "pastel2",
+        "piyg",
+        "plasma",
+        "prgn",
+        "pubu",
+        "pubugn",
+        "puor",
+        "purd",
+        "purples",
+        "rainbow",
+        "rdbu",
+        "rdgy",
+        "rdpu",
+        "rdylbu",
+        "rdylgn",
+        "reds",
+        "set1",
+        "set2",
+        "set3",
+        "sinebow",
+        "spectral",
+        "tableau10",
+        "turbo",
+        "viridis",
+        "warm",
+        "ylgn",
+        "ylgnbu",
+        "ylorbr",
+        "ylorrd",
+    ],
+)
+"""The built-in color schemes. For categorical data, one of:
+
+- *Accent* - eight colors
+- *Category10* - ten colors
+- *Dark2* - eight colors
+- *Observable10* (default) - ten colors
+- *Paired* - twelve paired colors
+- *Pastel1* - nine colors
+- *Pastel2* - eight colors
+- *Set1* - nine colors
+- *Set2* - eight colors
+- *Set3* - twelve colors
+- *Tableau10* - ten colors
+
+For diverging data, one of:
+
+- *BrBG* - from brown to white to blue-green
+- *PRGn* - from purple to white to green
+- *PiYG* - from pink to white to yellow-green
+- *PuOr* - from purple to white to orange
+- *RdBu* (default) - from red to white to blue
+- *RdGy* - from red to white to gray
+- *RdYlBu* - from red to yellow to blue
+- *RdYlGn* - from red to yellow to green
+- *Spectral* - from red to blue, through the spectrum
+- *BuRd* - from blue to white to red
+- *BuYlRd* - from blue to yellow to red
+
+For sequential data, one of:
+
+- *Blues* - from white to blue
+- *Greens* - from white to green
+- *Greys* - from white to gray
+- *Oranges* - from white to orange
+- *Purples* - from white to purple
+- *Reds* - from white to red
+- *Turbo* (default) - from blue to red, through the spectrum
+- *Viridis* - from blue to green to yellow
+- *Magma* - from purple to orange to yellow
+- *Inferno* - from purple to orange to yellow
+- *Plasma* - from purple to orange to yellow
+- *Cividis* - from blue to yellow
+- *Cubehelix* - from black to white, rotating hue
+- *Warm* - from purple to green, through warm hues
+- *Cool* - from green to to purple, through cool hues
+- *BuGn* - from light blue to dark green
+- *BuPu* - from light blue to dark purple
+- *GnBu* - from light green to dark blue
+- *OrRd* - from light orange to dark red
+- *PuBu* - from light purple to dark blue
+- *PuBuGn* - from light purple to blue to dark green
+- *PuRd* - from light purple to dark red
+- *RdPu* - from light red to dark purple
+- *YlGn* - from light yellow to dark green
+- *YlGnBu* - from light yellow to green to dark blue
+- *YlOrBr* - from light yellow to orange to dark brown
+- *YlOrRd* - from light yellow to orange to dark red
+
+For cyclical data, one of:
+
+- *Rainbow* (default) - the less-angry rainbow color scheme
+- *Sinebow* - Bumgardner and Loyd's “sinebow” scheme"""
 LiteralTimeInterval = TypeAliasType(
     "LiteralTimeInterval",
     L[
@@ -879,6 +886,7 @@ __all__ = (
     "ChannelName",
     "ColorScaleType",
     "ColorScheme",
+    "ColorSchemeCase",
     "ContinuousScaleType",
     "Curve",
     "DiscreteScaleType",

@@ -93,10 +93,4 @@ class DefsDescendants(
             yield "ref_follow_depth", self.ref_follow_depth
 
 
-@final
-class Plugin(_BaseScopes[IterOver], frozen=True, kw_only=True, forbid_unknown_fields=True):
-    over: IterOver = "definitions"
-    ref_follow_depth: Depth = 0
-
-
-type Scopes = Children | Defs | DefsDescendants | Plugin
+type Scopes = Children | Defs | DefsDescendants

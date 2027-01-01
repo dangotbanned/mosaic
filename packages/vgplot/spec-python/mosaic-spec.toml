@@ -46,7 +46,6 @@ scope.include.definition.names = [
   "ChannelDomainValue",
   "ColorScaleType",
   "ColorScheme",
-  "ColorSchemeCase",                            # Unwrapped in the next action
   "ContinuousScaleType",
   "Curve",
   "DiscreteScaleType",
@@ -74,12 +73,6 @@ scope.include.definition.names = [
 ]
 scope.over                     = "descendants"
 scope.ref_follow_depth         = 2
-
-[[convert.to_mlir.actions]]
-action                         = "plugin"
-entry_point                    = "scripts.plugins.mlir_actions:fix_color_scheme"
-scope.include.id               = ["typing"]
-scope.include.definition.names = ["ColorScheme"]
 
 [[convert.to_mlir.actions]]
 action                         = "new-tree"
