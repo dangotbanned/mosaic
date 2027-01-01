@@ -30,7 +30,7 @@ REPO_NAME = "mosaic"
 TS_PACKAGE_NAME = "spec-ast"
 SCHEMA_FILE_NAME = "mosaic-schema-python.json"
 REPO_PATH = f"{ORG_NAME}/{REPO_NAME}"
-REF = "9bd976a6ca55c775883db3e8d4d88ccb58780c29"
+REF = "16f5cbc276215d51e9b454f7a52fcd5c3bd31935"
 
 
 class ContentResponse(TypedDict):
