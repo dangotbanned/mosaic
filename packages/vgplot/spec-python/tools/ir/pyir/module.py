@@ -31,7 +31,7 @@ Either option will implicitly exclude `_`-prefixed names.
 - *"child-modules"*: only the name of child modules are exported.
 """
 
-type ExportSpec = Mapping[CanonicalPath, ExportKind | tuple[PyIdentifier, ...]]
+type ExportSpec = Mapping[PyIdentifierSnake, ExportKind | tuple[PyIdentifier, ...]]
 type PyIdentifierAny = PyIdentifier | PyIdentifierSnake
 
 # TODO @dangotbanned: Expose this in config
@@ -139,7 +139,7 @@ class Package(base.Struct, kw_only=True):
         name = py_identifier_snake(name)
         root_name = CanonicalPath(name)
         if not isinstance(exports, Mapping):
-            exports = {root_name: exports}
+            exports = {name: exports}
         return Package(name=name, filepath=filepath, export_spec=exports, canonical_path=root_name)
 
     def with_child(self, name: str, definitions: Iterable[Definition]) -> Module:
@@ -178,35 +178,24 @@ class Package(base.Struct, kw_only=True):
             return
 
         iter_stack: deque[Lines] = deque()
-        for canonical, options in export_spec.items():
+        for relative, options in export_spec.items():
             if isinstance(options, tuple):
-                iter_stack.append(exporter.import_from(canonical, options))
-            elif canonical == self_canonical:
+                if found := self._packages.get(relative) or self._modules.get(relative):
+                    iter_stack.append(exporter.import_from(found.canonical_path, options))
+                else:
+                    msg = f"Unrecognized module/package name {relative!r}"
+                    raise NotImplementedError(msg)
+            elif relative == self_canonical:
                 fn = exporter.submodules if options == "child-modules" else exporter.from_submodules
                 iter_stack.append(fn(self))
-            elif child := self._packages.get(_child_package_name(self_canonical, canonical)):
+            elif child := self._packages.get(relative):
                 fn = exporter.submodules if options == "child-modules" else exporter.from_subpackage
                 iter_stack.append(fn(child))
             else:
-                msg = f"{options!r} can only be used with a package, but {canonical!r} is a module"
+                msg = f"{options!r} can only be used with a package, but {relative!r} is a module"
                 raise TypeError(msg)
         yield from sorted(chain.from_iterable(iter_stack))
         yield exporter.dunder_all()
-
-
-# TODO @dangotbanned: Think about changing `ExportSpec` so that this isn't needed
-# - That idea came before the `Package`/`Module` split
-# - Now, `CanonicalPath` isn't used as a key - so this is more verbose and requires more work to support
-def _child_package_name(parent: CanonicalPath, child: CanonicalPath) -> PyIdentifierSnake:
-    child_id = child.removeprefix(parent + ".")
-    if child_id == child:
-        msg_0 = f"Exports must come from within {parent!r}, but got: {child!r}"
-        raise NotImplementedError(msg_0)
-    if "." in child_id:
-        msg_1 = f"TODO: Handle multiple levels of nesting, got: {child_id!r}"
-        raise NotImplementedError(msg_1)
-
-    return py_identifier_snake(child_id)
 
 
 _get_name = itemgetter(0)

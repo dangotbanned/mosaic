@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Literal as L, Protocol, final
 
 from tools import fs, serde
 from tools._rich import get_console, print_path
-from tools.common import CanonicalPath, PyIdentifierSnake
+from tools.common import PyIdentifierSnake
 from tools.config import MosaicSpecToml
 from tools.ir import json_wrapper as jw, mlir, pyir
 from tools.ir.pyir.dependencies import Resolver
@@ -114,9 +114,7 @@ class App:
             print(f"Converting to module representation from {len(self._mlirs)} roots")
 
         self._package = pyir.Package.root_package(
-            "mosaic_spec",
-            fs.MOSAIC_SPEC_INIT,
-            exports={CanonicalPath("mosaic_spec._gen"): "child-exports"},
+            "mosaic_spec", fs.MOSAIC_SPEC_INIT, exports={PyIdentifierSnake("_gen"): "child-exports"}
         )
         sub_pkg = self._package.with_subpackage("_gen")
 
