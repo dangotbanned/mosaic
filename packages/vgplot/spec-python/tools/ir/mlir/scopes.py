@@ -51,6 +51,7 @@ is_inner_fields: Callable[[Definition[Any]], TypeIs[Definition[HasFields]]] = in
     mlir.ClosedDict, mlir.ExtraDict, mlir.OpenDict
 )
 
+
 class Matcher:
     __slots__ = ("child", "definition", "field", "id", "ref_follow_depth")
     id: IdMatcher
