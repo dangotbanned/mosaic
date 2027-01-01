@@ -14,20 +14,6 @@ if TYPE_CHECKING:
     from mosaic_spec._gen.typing import BinInterval
 
 
-class AggregateOptions(TypedDict, total=False):
-    """Aggregate transform options."""
-
-    distinct: bool
-    """Whether to apply the aggregate over distinct values only.
-
-    This is typically used to get the number of distinct elements:
-
-    ```json { "count": "column_name", "distinct": true } ```
-
-    Duplicate-insensitive aggregates (e.g., `'min'`, `'max'`) ignore this option.
-    """
-
-
 class CpcSketch(TypedDict, closed=True):
     """A CPC sketch aggregate transform."""
 
@@ -81,6 +67,20 @@ class KllSketch(TypedDict, closed=True):
         | tuple[A[TransformField, L["expr"]], A[float, L["k"]]]
     ]
     """Compute a KLL sketch for approximate quantile estimation, or merge input KLL sketches. The optional second argument is the sketch size parameter (default `200`). This transform requires the DuckDB `datasketches` extension."""
+
+
+class _AggregateOptions(TypedDict, total=False):
+    """Aggregate transform options."""
+
+    distinct: bool
+    """Whether to apply the aggregate over distinct values only.
+
+    This is typically used to get the number of distinct elements:
+
+    ```json { "count": "column_name", "distinct": true } ```
+
+    Duplicate-insensitive aggregates (e.g., `'min'`, `'max'`) ignore this option.
+    """
 
 
 class Bin(TypedDict, total=False, closed=True):
@@ -282,7 +282,7 @@ IntervalTransform = TypeAliasType(
 FrameValue = TypeAliasType("FrameValue", IntervalTransform | float | None)
 
 
-class WindowOptions(TypedDict, total=False):
+class _WindowOptions(TypedDict, total=False):
     """Window transform options."""
 
     exclude: FrameExclude
@@ -343,196 +343,196 @@ class WindowOptions(TypedDict, total=False):
     """
 
 
-class Argmax(AggregateOptions, WindowOptions, closed=True):
+class Argmax(_AggregateOptions, _WindowOptions, closed=True):
     """An argmax aggregate transform."""
 
     argmax: Required[tuple[TransformField, TransformField]]
     """Find a value of the first column that maximizes the second column."""
 
 
-class Argmin(AggregateOptions, WindowOptions, closed=True):
+class Argmin(_AggregateOptions, _WindowOptions, closed=True):
     """An argmin aggregate transform."""
 
     argmin: Required[tuple[TransformField, TransformField]]
     """Find a value of the first column that minimizes the second column."""
 
 
-class Avg(AggregateOptions, WindowOptions, closed=True):
+class Avg(_AggregateOptions, _WindowOptions, closed=True):
     """An avg (average, or mean) aggregate transform."""
 
     avg: Required[TransformField | tuple[TransformField]]
     """Compute the average (mean) value of the given column."""
 
 
-class Count(AggregateOptions, WindowOptions, closed=True):
+class Count(_AggregateOptions, _WindowOptions, closed=True):
     """A count aggregate transform."""
 
     count: Required[Nullary | TransformField | tuple[TransformField]]
     """Compute the count of records in an aggregation group."""
 
 
-class CumeDist(WindowOptions, closed=True):
+class CumeDist(_WindowOptions, closed=True):
     """A cume_dist window transform."""
 
     cume_dist: Required[Nullary]
     """Compute the cumulative distribution value over an ordered window partition. Equals the number of partition rows preceding or peer with the current row, divided by the total number of partition rows."""
 
 
-class DenseRank(WindowOptions, closed=True):
+class DenseRank(_WindowOptions, closed=True):
     """A dense_rank window transform."""
 
     dense_rank: Required[Nullary]
     """Compute the dense row rank (no gaps) over an ordered window partition. Sorting ties do not result in gaps in the rank numbers ([1, 1, 2, ...])."""
 
 
-class First(AggregateOptions, WindowOptions, closed=True):
+class First(_AggregateOptions, _WindowOptions, closed=True):
     """A first aggregate transform."""
 
     first: Required[TransformField | tuple[TransformField]]
     """Return the first column value found in an aggregation group."""
 
 
-class FirstValue(WindowOptions, closed=True):
+class FirstValue(_WindowOptions, closed=True):
     """A first_value window transform."""
 
     first_value: Required[TransformField | tuple[TransformField]]
     """Get the first value of the given column in the current window frame."""
 
 
-class Lag(WindowOptions, closed=True):
+class Lag(_WindowOptions, closed=True):
     """A lag window transform."""
 
     lag: Required[ArgLagLead]
     """Compute lagging values in a column. Returns the value at the row that is `offset` (second argument, default `1`) rows before the current row within the window frame. If there is no such row, instead return `default` (third argument, default `null`). Both offset and default are evaluated with respect to the current row."""
 
 
-class Last(AggregateOptions, WindowOptions, closed=True):
+class Last(_AggregateOptions, _WindowOptions, closed=True):
     """A last aggregate transform."""
 
     last: Required[TransformField | tuple[TransformField]]
     """Return the last column value found in an aggregation group."""
 
 
-class LastValue(WindowOptions, closed=True):
+class LastValue(_WindowOptions, closed=True):
     """A last_value window transform."""
 
     last_value: Required[TransformField | tuple[TransformField]]
     """Get the last value of the given column in the current window frame."""
 
 
-class Lead(WindowOptions, closed=True):
+class Lead(_WindowOptions, closed=True):
     """A lead window transform."""
 
     lead: Required[ArgLagLead]
     """Compute leading values in a column. Returns the value at the row that is `offset` (second argument, default `1`) rows after the current row within the window frame. If there is no such row, instead return `default` (third argument, default `null`). Both offset and default are evaluated with respect to the current row."""
 
 
-class Max(AggregateOptions, WindowOptions, closed=True):
+class Max(_AggregateOptions, _WindowOptions, closed=True):
     """A max aggregate transform."""
 
     max: Required[TransformField | tuple[TransformField]]
     """Compute the maximum value of the given column."""
 
 
-class Median(AggregateOptions, WindowOptions, closed=True):
+class Median(_AggregateOptions, _WindowOptions, closed=True):
     """A median aggregate transform."""
 
     median: Required[TransformField | tuple[TransformField]]
     """Compute the median value of the given column."""
 
 
-class Min(AggregateOptions, WindowOptions, closed=True):
+class Min(_AggregateOptions, _WindowOptions, closed=True):
     """A min aggregate transform."""
 
     min: Required[TransformField | tuple[TransformField]]
     """Compute the minimum value of the given column."""
 
 
-class Mode(AggregateOptions, WindowOptions, closed=True):
+class Mode(_AggregateOptions, _WindowOptions, closed=True):
     """A mode aggregate transform."""
 
     mode: Required[TransformField | tuple[TransformField]]
     """Compute the mode value of the given column."""
 
 
-class NTile(WindowOptions, closed=True):
+class NTile(_WindowOptions, closed=True):
     """An ntile window transform."""
 
     ntile: Required[TransformField | tuple[TransformField]]
     """Compute an n-tile integer ranging from 1 to the provided argument (num_buckets), dividing the partition as equally as possible."""
 
 
-class NthValue(WindowOptions, closed=True):
+class NthValue(_WindowOptions, closed=True):
     """An nth_value window transform."""
 
     nth_value: Required[tuple[A[TransformField, L["expr"]], A[TransformField | float, L["nth"]]]]
     """Get the nth value of the given column in the current window frame, counting from one. The second argument is the offset for the nth row."""
 
 
-class PercentRank(WindowOptions, closed=True):
+class PercentRank(_WindowOptions, closed=True):
     """A percent_rank window transform."""
 
     percent_rank: Required[Nullary]
     """Compute the percentage rank over an ordered window partition."""
 
 
-class Product(AggregateOptions, WindowOptions, closed=True):
+class Product(_AggregateOptions, _WindowOptions, closed=True):
     """A product aggregate transform."""
 
     product: Required[TransformField | tuple[TransformField]]
     """Compute the product of the given column."""
 
 
-class Quantile(AggregateOptions, WindowOptions, closed=True):
+class Quantile(_AggregateOptions, _WindowOptions, closed=True):
     """A quantile aggregate transform."""
 
     quantile: Required[tuple[A[TransformField, L["expr"]], A[TransformField | float, L["p"]]]]
     """Compute the quantile value of the given column at the provided probability threshold. For example, 0.5 is the median."""
 
 
-class Rank(WindowOptions, closed=True):
+class Rank(_WindowOptions, closed=True):
     """A rank window transform."""
 
     rank: Required[Nullary]
     """Compute the row rank over an ordered window partition. Sorting ties result in gaps in the rank numbers ([1, 1, 3, ...])."""
 
 
-class RowNumber(WindowOptions, closed=True):
+class RowNumber(_WindowOptions, closed=True):
     """A row_number window transform."""
 
     row_number: Required[Nullary]
     """Compute the 1-based row number over an ordered window partition."""
 
 
-class Stddev(AggregateOptions, WindowOptions, closed=True):
+class Stddev(_AggregateOptions, _WindowOptions, closed=True):
     """A sample standard deviation aggregate transform."""
 
     stddev: Required[TransformField | tuple[TransformField]]
     """Compute the sum of the given column."""
 
 
-class StddevPop(AggregateOptions, WindowOptions, closed=True):
+class StddevPop(_AggregateOptions, _WindowOptions, closed=True):
     """A population standard deviation aggregate transform."""
 
     stddev_pop: Required[TransformField | tuple[TransformField]]
     """Compute the sum of the given column."""
 
 
-class Sum(AggregateOptions, WindowOptions, closed=True):
+class Sum(_AggregateOptions, _WindowOptions, closed=True):
     """A sum aggregate transform."""
 
     sum: Required[TransformField | tuple[TransformField]]
     """Compute the sum of the given column."""
 
 
-class VarPop(AggregateOptions, WindowOptions, closed=True):
+class VarPop(_AggregateOptions, _WindowOptions, closed=True):
     """A population variance aggregate transform."""
 
     var_pop: Required[TransformField | tuple[TransformField]]
     """Compute the population variance of the given column."""
 
 
-class Variance(AggregateOptions, WindowOptions, closed=True):
+class Variance(_AggregateOptions, _WindowOptions, closed=True):
     """A sample variance aggregate transform."""
 
     variance: Required[TransformField | tuple[TransformField]]
@@ -585,7 +585,6 @@ Transform = TypeAliasType("Transform", AggregateTransform | ColumnTransform | Wi
 
 
 __all__ = (
-    "AggregateOptions",
     "AggregateTransform",
     "Argmax",
     "Argmin",
@@ -646,7 +645,6 @@ __all__ = (
     "Transform",
     "VarPop",
     "Variance",
-    "WindowOptions",
     "WindowTransform",
     "Years",
 )

@@ -34,78 +34,38 @@ if TYPE_CHECKING:
     from mosaic_spec._gen.plot_from import PlotMarkData
 
 
-class MarkData(TypedDict):
+class _MarkData(TypedDict):
     data: Required[PlotMarkData]
     """The data source for the mark."""
 
 
-ChannelValue = TypeAliasType(
-    "ChannelValue",
-    AggregateExpression | SQLExpression | Sequence[Any] | Transform | bool | float | str | None,
-)
-"""A channel's values may be expressed as:
+class ChannelDomainOptions(TypedDict, total=False, closed=True):
+    """Options for imputing scale domains from channel values."""
 
-- a field name, to extract the corresponding value for each datum
-- an iterable of values, typically of the same length as the data
-- a channel transform or SQL expression
-- a constant number or boolean
-- null to represent no value"""
+    limit: float | tuple[A[float, L["lo"]], A[float, L["hi"]]]
+    """If a positive number, limit the domain to the first *n* sorted values. If a negative number, limit the domain to the last *-n* sorted values. Hence, a positive **limit** with **reverse** true will return the top *n* values in descending order.
 
+    If an array [*lo*, *hi*], slices the sorted domain from *lo* (inclusive) to
+    *hi* (exclusive). As with [*array*.slice][1], if either *lo* or *hi* are negative, it indicates an offset from the end of the array; if *lo* is undefined it defaults to 0, and if *hi* is undefined it defaults to Infinity.
 
-class AxisScaleOptions(TypedDict, total=False):
-    """The subset of scale options for axes."""
+    Note: limiting the imputed domain of one scale, say *x*, does not affect the imputed domain of another scale, say *y*; each scale domain is imputed independently.
 
-    label: ParamRef | str | None
-    """A textual label to show on the axis or legend; if null, show no label. By default the scale label is inferred from channel definitions, possibly with an arrow (↑, →, ↓, or ←) to indicate the direction of increasing value.
-
-    For axes and legends only.
+    [1]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/slice
     """
-    label_anchor: L["bottom", "center", "left", "right", "top"] | ParamRef
-    """Where to place the axis **label** relative to the plot's frame. For vertical position scales (*y* and *fy*), may be *top*, *bottom*, or
-    *center*; for horizontal position scales (*x* and *fx*), may be *left*,
-    *right*, or *center*. Defaults to *center* for ordinal scales (including
-    *fx* and *fy*), and otherwise *top* for *y*, and *right* for *x*.
-    """
-    label_arrow: L["auto", "down", "left", "none", "right", "up", True] | ParamRef | bool | None
-    """Whether to apply a directional arrow such as → or ↑ to the scale label. If
-    *auto* (the default), the presence of the arrow depends on whether the scale is ordinal.
-    """
-    label_offset: ParamRef | float
-    """The axis **label** position offset (in pixels); default depends on margins and orientation."""
-    tick_format: ParamRef | str | None
-    """How to format inputs (abstract values) for axis tick labels.
+    order: L["ascending", "descending"] | None
+    """How to order reduced values."""
+    reduce: Reducer | bool | None
+    """How to produce a singular value (for subsequent sorting) from aggregated channel values.
 
     One of:
-    - a [d3-format][1] string for numeric scales
-    - a [d3-time-format][2] string for temporal scales
-
-    [1]: https://d3js.org/d3-time [2]: https://d3js.org/d3-time-format
+    - true (default) - alias for *max*
+    - false or null - disabled; don't impute the scale domain
+    - a named reducer implementation such as *count* or *sum*
+    - a function that takes an array of values and returns the reduced value
+    - an object that implements the *reduceIndex* method
     """
-    tick_padding: ParamRef | float
-    """The distance between an axis tick mark and its associated text label (in pixels); often defaults to 3, but may be affected by **xTickSize** and
-    **xTickRotate**.
-    """
-    tick_rotate: ParamRef | float
-    """The rotation angle of axis tick labels in degrees clocksize; defaults to 0."""
-    tick_size: ParamRef | float
-    """The length of axis tick marks in pixels; negative values extend in the opposite direction. Defaults to 6 for *x* and *y* axes and *color* and
-    *opacity* *ramp* legends, and 0 for *fx* and *fy* axes.
-    """
-
-
-class RectCornerOptions(TypedDict, total=False):
-    """Options for marks that render rectangles, including bar, cell, and rect."""
-
-    rx: ParamRef | float | str
-    """The rounded corner [*x*-radius][1], either in pixels or as a percentage of the rect width. If **rx** is not specified, it defaults to **ry** if present, and otherwise draws square corners.
-
-    [1]: https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/rx
-    """
-    ry: ParamRef | float | str
-    """The rounded corner [*y*-radius][1], either in pixels or as a percentage of the rect height. If **ry** is not specified, it defaults to **rx** if present, and otherwise draws square corners.
-
-    [1]: https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/ry
-    """
+    reverse: bool
+    """If true, reverse the order after sorting."""
 
 
 class ChannelDomainValueSpec1(TypedDict, total=False, closed=True):
@@ -138,110 +98,23 @@ class ChannelDomainValueSpec1(TypedDict, total=False, closed=True):
     value: Required[ChannelDomainValue]
 
 
-class CurveAutoOptions(TypedDict, total=False):
-    """Options for marks that support possibly-projected curves."""
+ChannelValue = TypeAliasType(
+    "ChannelValue",
+    AggregateExpression | SQLExpression | Sequence[Any] | Transform | bool | float | str | None,
+)
+"""A channel's values may be expressed as:
 
-    curve: Curve | L["auto"] | ParamRef
-    """The curve (interpolation) method for connecting adjacent points.
-
-    One of:
-    - *basis* - a cubic basis spline (repeating the end points)
-    - *basis-open* - an open cubic basis spline
-    - *basis-closed* - a closed cubic basis spline
-    - *bump-x* - a Bézier curve with horizontal tangents
-    - *bump-y* - a Bézier curve with vertical tangents
-    - *bundle* - a straightened cubic basis spline (suitable for lines only, not areas)
-    - *cardinal* - a cubic cardinal spline (with one-sided differences at the ends)
-    - *cardinal-open* - an open cubic cardinal spline
-    - *cardinal-closed* - an closed cubic cardinal spline
-    - *catmull-rom* - a cubic Catmull-Rom spline (with one-sided differences at the ends)
-    - *catmull-rom-open* - an open cubic Catmull-Rom spline
-    - *catmull-rom-closed* - a closed cubic Catmull-Rom spline
-    - *linear* - a piecewise linear curve (*i.e.*, straight line segments)
-    - *linear-closed* - a closed piecewise linear curve (*i.e.*, straight line segments)
-    - *monotone-x* - a cubic spline that preserves monotonicity in *x*
-    - *monotone-y* - a cubic spline that preserves monotonicity in *y*
-    - *natural* - a natural cubic spline
-    - *step* - a piecewise constant function where *y* changes at the midpoint of *x*
-    - *step-after* - a piecewise constant function where *y* changes after *x*
-    - *step-before* - a piecewise constant function where *x* changes after *y*
-    - *auto* (default) - like *linear*, but use the (possibly spherical) projection, if any
-
-    The *auto* curve is typically used in conjunction with a spherical projection to interpolate along geodesics.
-    """
-    tension: ParamRef | float
-    """The tension option only has an effect on bundle, cardinal and Catmull-Rom splines (*bundle*, *cardinal*, *cardinal-open*, *cardinal-closed*,
-    *catmull-rom*, *catmull-rom-open*, and *catmull-rom-closed*). For bundle splines, it corresponds to [beta][1]; for cardinal splines, [tension][2]; for Catmull-Rom splines, [alpha][3].
-
-    [1]: https://d3js.org/d3-shape/curve#curveBundle_beta [2]: https://d3js.org/d3-shape/curve#curveCardinal_tension [3]: https://d3js.org/d3-shape/curve#curveCatmullRom_alpha
-    """
-
-
-class Density1DOptions(TypedDict, total=False):
-    bandwidth: ParamRef | float
-    """The kernel density bandwidth for smoothing, in pixels. Defaults to 20."""
-    bins: ParamRef | float
-    """The number of bins over which to discretize the data prior to smoothing. Defaults to 1024."""
-    normalize: L["max", "none", "sum"] | ParamRef | bool
-    """Normalization method for density estimates. If `false` or `'none'` (the default), the density estimates are smoothed weighted counts. If `true` or `'sum'`, density estimates are divided by the sum of the total point mass. If `'max'`, estimates are divided by the maximum smoothed value."""
-
-
-class GridScaleOptions(TypedDict, total=False):
-    """The subset of scale options for grids."""
-
-    interval: LiteralTimeInterval | ParamRef
-    """Enforces uniformity for data at regular intervals, such as integer values or daily samples.
-
-    One of:
-    - a named time interval such as *day* (for date intervals)
-    - a number (for number intervals), defining intervals at integer multiples of *n*
-
-    This option sets the internal transform to the given interval's
-    *interval*.floor function. In addition, the default **domain** will align with interval boundaries.
-    """
-    tick_spacing: ParamRef | float
-    """The desired approximate spacing between adjacent axis ticks, affecting the default **ticks**; defaults to 80 pixels for *x* and *fx*, and 35 pixels for *y* and *fy*."""
-    ticks: LiteralTimeInterval | ParamRef | Sequence[Any] | float
-    """The desired approximate number of axis ticks, or an explicit array of tick values, or an interval such as *day* or *month*."""
-
-
-class Inset(TypedDict, total=False):
-    inset: ParamRef | float
-    """Shorthand to set the same default for all four insets: **insetTop**,
-    **insetRight**, **insetBottom**, and **insetLeft**. All insets typically default to zero, though not always (say when using bin transform). A positive inset reduces effective area, while a negative inset increases it.
-    """
-
-
-class InsetLeftRight(TypedDict, total=False):
-    inset_left: ParamRef | float
-    """Insets the left edge by the specified number of pixels. A positive value insets towards the right edge (reducing effective area), while a negative value insets away from the right edge (increasing it)."""
-    inset_right: ParamRef | float
-    """Insets the right edge by the specified number of pixels. A positive value insets towards the left edge (reducing effective area), while a negative value insets away from the left edge (increasing it)."""
-
-
-class InsetTopBottom(TypedDict, total=False):
-    inset_bottom: ParamRef | float
-    """Insets the bottom edge by the specified number of pixels. A positive value insets towards the top edge (reducing effective area), while a negative value insets away from the top edge (increasing it)."""
-    inset_top: ParamRef | float
-    """Insets the top edge by the specified number of pixels. A positive value insets towards the bottom edge (reducing effective area), while a negative value insets away from the bottom edge (increasing it)."""
-
-
-class MarkDataOptional(TypedDict, total=False):
-    data: PlotMarkData
-    """The data source for the mark."""
-
-
+- a field name, to extract the corresponding value for each datum
+- an iterable of values, typically of the same length as the data
+- a channel transform or SQL expression
+- a constant number or boolean
+- null to represent no value"""
 Marker = TypeAliasType("Marker", L["none"] | MarkerName | ParamRef | bool | None)
 
 
-class RuleInterval(TypedDict, total=False):
-    interval: LiteralTimeInterval | ParamRef
-    """How to convert a continuous value (**y** for ruleX, or **x** for ruleY) into an interval (**y1** and **y2** for ruleX, or **x1** and **x2** for ruleY).
-
-    One of:
-    - a named time interval such as *day* (for date intervals)
-    - a number (for number intervals), defining intervals at integer multiples of *n*
-    """
+class _MarkDataOptional(TypedDict, total=False):
+    data: PlotMarkData
+    """The data source for the mark."""
 
 
 class SortOrder1(TypedDict, total=False, closed=True):
@@ -324,7 +197,7 @@ class TipFormat(TypedDict, total=False, closed=True):
     z: ParamRef | bool | str
 
 
-class WaffleOptions(TypedDict, total=False):
+class _WaffleOptions(TypedDict, total=False):
     """Options for the waffleX and waffleY mark."""
 
     gap: ParamRef | float
@@ -335,6 +208,136 @@ class WaffleOptions(TypedDict, total=False):
     """If true, round to integers to avoid partial cells."""
     unit: ParamRef | float
     """The quantity each cell represents; defaults to 1."""
+
+
+class _AxisScaleOptions(TypedDict, total=False):
+    """The subset of scale options for axes."""
+
+    label: ParamRef | str | None
+    """A textual label to show on the axis or legend; if null, show no label. By default the scale label is inferred from channel definitions, possibly with an arrow (↑, →, ↓, or ←) to indicate the direction of increasing value.
+
+    For axes and legends only.
+    """
+    label_anchor: L["bottom", "center", "left", "right", "top"] | ParamRef
+    """Where to place the axis **label** relative to the plot's frame. For vertical position scales (*y* and *fy*), may be *top*, *bottom*, or
+    *center*; for horizontal position scales (*x* and *fx*), may be *left*,
+    *right*, or *center*. Defaults to *center* for ordinal scales (including
+    *fx* and *fy*), and otherwise *top* for *y*, and *right* for *x*.
+    """
+    label_arrow: L["auto", "down", "left", "none", "right", "up", True] | ParamRef | bool | None
+    """Whether to apply a directional arrow such as → or ↑ to the scale label. If
+    *auto* (the default), the presence of the arrow depends on whether the scale is ordinal.
+    """
+    label_offset: ParamRef | float
+    """The axis **label** position offset (in pixels); default depends on margins and orientation."""
+    tick_format: ParamRef | str | None
+    """How to format inputs (abstract values) for axis tick labels.
+
+    One of:
+    - a [d3-format][1] string for numeric scales
+    - a [d3-time-format][2] string for temporal scales
+
+    [1]: https://d3js.org/d3-time [2]: https://d3js.org/d3-time-format
+    """
+    tick_padding: ParamRef | float
+    """The distance between an axis tick mark and its associated text label (in pixels); often defaults to 3, but may be affected by **xTickSize** and
+    **xTickRotate**.
+    """
+    tick_rotate: ParamRef | float
+    """The rotation angle of axis tick labels in degrees clocksize; defaults to 0."""
+    tick_size: ParamRef | float
+    """The length of axis tick marks in pixels; negative values extend in the opposite direction. Defaults to 6 for *x* and *y* axes and *color* and
+    *opacity* *ramp* legends, and 0 for *fx* and *fy* axes.
+    """
+
+
+class _RectCornerOptions(TypedDict, total=False):
+    """Options for marks that render rectangles, including bar, cell, and rect."""
+
+    rx: ParamRef | float | str
+    """The rounded corner [*x*-radius][1], either in pixels or as a percentage of the rect width. If **rx** is not specified, it defaults to **ry** if present, and otherwise draws square corners.
+
+    [1]: https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/rx
+    """
+    ry: ParamRef | float | str
+    """The rounded corner [*y*-radius][1], either in pixels or as a percentage of the rect height. If **ry** is not specified, it defaults to **rx** if present, and otherwise draws square corners.
+
+    [1]: https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/ry
+    """
+
+
+class _CurveTension(TypedDict, total=False):
+    tension: ParamRef | float
+    """The tension option only has an effect on bundle, cardinal and Catmull-Rom splines (*bundle*, *cardinal*, *cardinal-open*, *cardinal-closed*,
+    *catmull-rom*, *catmull-rom-open*, and *catmull-rom-closed*). For bundle splines, it corresponds to [beta][1]; for cardinal splines, [tension][2]; for Catmull-Rom splines, [alpha][3].
+
+    [1]: https://d3js.org/d3-shape/curve#curveBundle_beta [2]: https://d3js.org/d3-shape/curve#curveCardinal_tension [3]: https://d3js.org/d3-shape/curve#curveCatmullRom_alpha
+    """
+
+
+class _Density1DOptions(TypedDict, total=False):
+    bandwidth: ParamRef | float
+    """The kernel density bandwidth for smoothing, in pixels. Defaults to 20."""
+    bins: ParamRef | float
+    """The number of bins over which to discretize the data prior to smoothing. Defaults to 1024."""
+    normalize: L["max", "none", "sum"] | ParamRef | bool
+    """Normalization method for density estimates. If `false` or `'none'` (the default), the density estimates are smoothed weighted counts. If `true` or `'sum'`, density estimates are divided by the sum of the total point mass. If `'max'`, estimates are divided by the maximum smoothed value."""
+
+
+class _GridScaleOptions(TypedDict, total=False):
+    """The subset of scale options for grids."""
+
+    interval: LiteralTimeInterval | ParamRef
+    """Enforces uniformity for data at regular intervals, such as integer values or daily samples.
+
+    One of:
+    - a named time interval such as *day* (for date intervals)
+    - a number (for number intervals), defining intervals at integer multiples of *n*
+
+    This option sets the internal transform to the given interval's
+    *interval*.floor function. In addition, the default **domain** will align with interval boundaries.
+    """
+    tick_spacing: ParamRef | float
+    """The desired approximate spacing between adjacent axis ticks, affecting the default **ticks**; defaults to 80 pixels for *x* and *fx*, and 35 pixels for *y* and *fy*."""
+    ticks: LiteralTimeInterval | ParamRef | Sequence[Any] | float
+    """The desired approximate number of axis ticks, or an explicit array of tick values, or an interval such as *day* or *month*."""
+
+
+class _Inset(TypedDict, total=False):
+    inset: ParamRef | float
+    """Shorthand to set the same default for all four insets: **insetTop**,
+    **insetRight**, **insetBottom**, and **insetLeft**. All insets typically default to zero, though not always (say when using bin transform). A positive inset reduces effective area, while a negative inset increases it.
+    """
+
+
+class _InsetLeftRight(TypedDict, total=False):
+    inset_left: ParamRef | float
+    """Insets the left edge by the specified number of pixels. A positive value insets towards the right edge (reducing effective area), while a negative value insets away from the right edge (increasing it)."""
+    inset_right: ParamRef | float
+    """Insets the right edge by the specified number of pixels. A positive value insets towards the left edge (reducing effective area), while a negative value insets away from the left edge (increasing it)."""
+
+
+class _InsetTopBottom(TypedDict, total=False):
+    inset_bottom: ParamRef | float
+    """Insets the bottom edge by the specified number of pixels. A positive value insets towards the top edge (reducing effective area), while a negative value insets away from the top edge (increasing it)."""
+    inset_top: ParamRef | float
+    """Insets the top edge by the specified number of pixels. A positive value insets towards the bottom edge (reducing effective area), while a negative value insets away from the bottom edge (increasing it)."""
+
+
+class _RuleInterval(TypedDict, total=False):
+    interval: LiteralTimeInterval | ParamRef
+    """How to convert a continuous value (**y** for ruleX, or **x** for ruleY) into an interval (**y1** and **y2** for ruleX, or **x1** and **x2** for ruleY).
+
+    One of:
+    - a named time interval such as *day* (for date intervals)
+    - a number (for number intervals), defining intervals at integer multiples of *n*
+    """
+
+
+ChannelDomainValueSpec = TypeAliasType(
+    "ChannelDomainValueSpec", ChannelDomainValue | ChannelDomainValueSpec1
+)
+"""How to derive a scale's domain from a channel's values."""
 
 
 class ChannelValueIntervalSpec1(TypedDict, closed=True):
@@ -365,7 +368,7 @@ class SortOrder2(TypedDict, total=False, closed=True):
     value: ChannelValue
 
 
-class StackOptions(TypedDict, total=False):
+class _StackOptions(TypedDict, total=False):
     """Options for the stack transform."""
 
     offset: ParamRef | StackOffset | None
@@ -390,7 +393,7 @@ class StackOptions(TypedDict, total=False):
     """
 
 
-class TextStyles(TypedDict, total=False):
+class _TextStyles(TypedDict, total=False):
     """Options for styling text (independent of anchor position)."""
 
     font_family: ParamRef | str
@@ -448,89 +451,7 @@ class TextStyles(TypedDict, total=False):
     """
 
 
-ChannelDomainValueSpec = TypeAliasType(
-    "ChannelDomainValueSpec", ChannelDomainValue | ChannelDomainValueSpec1
-)
-"""How to derive a scale's domain from a channel's values."""
-
-
-class CurveOptions(TypedDict, total=False):
-    """Options for marks that support curves, such as lines and areas."""
-
-    curve: Curve | ParamRef
-    """The curve (interpolation) method for connecting adjacent points.
-
-    One of:
-    - *basis* - a cubic basis spline (repeating the end points)
-    - *basis-open* - an open cubic basis spline
-    - *basis-closed* - a closed cubic basis spline
-    - *bump-x* - a Bézier curve with horizontal tangents
-    - *bump-y* - a Bézier curve with vertical tangents
-    - *bundle* - a straightened cubic basis spline (suitable for lines only, not areas)
-    - *cardinal* - a cubic cardinal spline (with one-sided differences at the ends)
-    - *cardinal-open* - an open cubic cardinal spline
-    - *cardinal-closed* - an closed cubic cardinal spline
-    - *catmull-rom* - a cubic Catmull-Rom spline (with one-sided differences at the ends)
-    - *catmull-rom-open* - an open cubic Catmull-Rom spline
-    - *catmull-rom-closed* - a closed cubic Catmull-Rom spline
-    - *linear* - a piecewise linear curve (*i.e.*, straight line segments)
-    - *linear-closed* - a closed piecewise linear curve (*i.e.*, straight line segments)
-    - *monotone-x* - a cubic spline that preserves monotonicity in *x*
-    - *monotone-y* - a cubic spline that preserves monotonicity in *y*
-    - *natural* - a natural cubic spline
-    - *step* - a piecewise constant function where *y* changes at the midpoint of *x*
-    - *step-after* - a piecewise constant function where *y* changes after *x*
-    - *step-before* - a piecewise constant function where *x* changes after *y*
-    """
-
-    tension: ParamRef | float
-    """The tension option only has an effect on bundle, cardinal and Catmull-Rom splines (*bundle*, *cardinal*, *cardinal-open*, *cardinal-closed*,
-    *catmull-rom*, *catmull-rom-open*, and *catmull-rom-closed*). For bundle splines, it corresponds to [beta][1]; for cardinal splines, [tension][2]; for Catmull-Rom splines, [alpha][3].
-
-    [1]: https://d3js.org/d3-shape/curve#curveBundle_beta [2]: https://d3js.org/d3-shape/curve#curveCardinal_tension [3]: https://d3js.org/d3-shape/curve#curveCatmullRom_alpha
-    """
-
-
-class DensityXBase(MarkData, Density1DOptions):
-    mark: Required[L["densityX"]]
-    """A densityX mark that visualizes smoothed point cloud densities along the
-    **x** dimension. The mark bins the data, counts the number of records that fall into each bin, smooths the resulting counts, and then plots the smoothed distribution, by default using an areaX mark.
-
-    Set the *type* property to use a different base mark type.
-    """
-
-
-class DensityYBase(MarkData, Density1DOptions):
-    mark: Required[L["densityY"]]
-    """A densityY mark that visualizes smoothed point cloud densities along the
-    **y** dimension. The mark bins the data, counts the number of records that fall into each bin, smooths the resulting counts, and then plots the smoothed distribution, by default using an areaY mark.
-
-    Set the *type* property to use a different base mark type.
-    """
-
-
-class GridOptions(GridScaleOptions, total=False):
-    """Options for the grid marks."""
-
-    anchor: L["bottom", "left", "right", "top"] | ParamRef
-    """The side of the frame on which to place the axis: *top* or *bottom* for horizontal axes (axisX and axisFx) and their associated vertical grids (gridX and gridFx), or *left* or *right* for vertical axes (axisY and axisFY) and their associated horizontal grids (gridY and gridFy).
-
-    The default **anchor** depends on the associated scale:
-
-    - *x* - *bottom*
-    - *y* - *left*
-    - *fx* - *top* if there is a *bottom* *x* axis, and otherwise *bottom*
-    - *fy* - *right* if there is a *left* *y* axis, and otherwise *right*
-
-    For grids, the **anchor** also affects the extent of grid lines when the opposite dimension is specified (**x** for gridY and **y** for gridX).
-    """
-
-
-class InsetOptions(Inset, InsetLeftRight, InsetTopBottom):
-    """Options for insetting rectangular shapes."""
-
-
-class MarkerOptions(TypedDict, total=False):
+class _MarkerOptions(TypedDict, total=False):
     """Options for marks that support markers, such as lines and links."""
 
     marker: Marker
@@ -572,15 +493,106 @@ class MarkerOptions(TypedDict, total=False):
     """
 
 
-ChannelValueSpec = TypeAliasType("ChannelValueSpec", ChannelValue | ChannelValueSpec1)
-"""When specifying a mark channel's value, you can provide a {value, scale} object to override the scale that would normally be associated with the channel."""
-SortOrder = TypeAliasType("SortOrder", ChannelValue | SortOrder1 | SortOrder2)
-"""How to order values; one of:
+class _CurveAutoOptions(_CurveTension, total=False):
+    """Options for marks that support possibly-projected curves."""
 
-- a function for comparing data, returning a signed number
-- a channel value definition for sorting given values in ascending order
-- a {value, order} object for sorting given values
-- a {channel, order} object for sorting the named channel's values"""
+    curve: Curve | L["auto"] | ParamRef
+    """The curve (interpolation) method for connecting adjacent points.
+
+    One of:
+    - *basis* - a cubic basis spline (repeating the end points)
+    - *basis-open* - an open cubic basis spline
+    - *basis-closed* - a closed cubic basis spline
+    - *bump-x* - a Bézier curve with horizontal tangents
+    - *bump-y* - a Bézier curve with vertical tangents
+    - *bundle* - a straightened cubic basis spline (suitable for lines only, not areas)
+    - *cardinal* - a cubic cardinal spline (with one-sided differences at the ends)
+    - *cardinal-open* - an open cubic cardinal spline
+    - *cardinal-closed* - an closed cubic cardinal spline
+    - *catmull-rom* - a cubic Catmull-Rom spline (with one-sided differences at the ends)
+    - *catmull-rom-open* - an open cubic Catmull-Rom spline
+    - *catmull-rom-closed* - a closed cubic Catmull-Rom spline
+    - *linear* - a piecewise linear curve (*i.e.*, straight line segments)
+    - *linear-closed* - a closed piecewise linear curve (*i.e.*, straight line segments)
+    - *monotone-x* - a cubic spline that preserves monotonicity in *x*
+    - *monotone-y* - a cubic spline that preserves monotonicity in *y*
+    - *natural* - a natural cubic spline
+    - *step* - a piecewise constant function where *y* changes at the midpoint of *x*
+    - *step-after* - a piecewise constant function where *y* changes after *x*
+    - *step-before* - a piecewise constant function where *x* changes after *y*
+    - *auto* (default) - like *linear*, but use the (possibly spherical) projection, if any
+
+    The *auto* curve is typically used in conjunction with a spherical projection to interpolate along geodesics.
+    """
+
+
+class _CurveOptions(_CurveTension, total=False):
+    """Options for marks that support curves, such as lines and areas."""
+
+    curve: Curve | ParamRef
+    """The curve (interpolation) method for connecting adjacent points.
+
+    One of:
+    - *basis* - a cubic basis spline (repeating the end points)
+    - *basis-open* - an open cubic basis spline
+    - *basis-closed* - a closed cubic basis spline
+    - *bump-x* - a Bézier curve with horizontal tangents
+    - *bump-y* - a Bézier curve with vertical tangents
+    - *bundle* - a straightened cubic basis spline (suitable for lines only, not areas)
+    - *cardinal* - a cubic cardinal spline (with one-sided differences at the ends)
+    - *cardinal-open* - an open cubic cardinal spline
+    - *cardinal-closed* - an closed cubic cardinal spline
+    - *catmull-rom* - a cubic Catmull-Rom spline (with one-sided differences at the ends)
+    - *catmull-rom-open* - an open cubic Catmull-Rom spline
+    - *catmull-rom-closed* - a closed cubic Catmull-Rom spline
+    - *linear* - a piecewise linear curve (*i.e.*, straight line segments)
+    - *linear-closed* - a closed piecewise linear curve (*i.e.*, straight line segments)
+    - *monotone-x* - a cubic spline that preserves monotonicity in *x*
+    - *monotone-y* - a cubic spline that preserves monotonicity in *y*
+    - *natural* - a natural cubic spline
+    - *step* - a piecewise constant function where *y* changes at the midpoint of *x*
+    - *step-after* - a piecewise constant function where *y* changes after *x*
+    - *step-before* - a piecewise constant function where *x* changes after *y*
+    """
+
+
+class _DensityXBase(_MarkData, _Density1DOptions):
+    mark: Required[L["densityX"]]
+    """A densityX mark that visualizes smoothed point cloud densities along the
+    **x** dimension. The mark bins the data, counts the number of records that fall into each bin, smooths the resulting counts, and then plots the smoothed distribution, by default using an areaX mark.
+
+    Set the *type* property to use a different base mark type.
+    """
+
+
+class _DensityYBase(_MarkData, _Density1DOptions):
+    mark: Required[L["densityY"]]
+    """A densityY mark that visualizes smoothed point cloud densities along the
+    **y** dimension. The mark bins the data, counts the number of records that fall into each bin, smooths the resulting counts, and then plots the smoothed distribution, by default using an areaY mark.
+
+    Set the *type* property to use a different base mark type.
+    """
+
+
+class _GridOptions(_GridScaleOptions, total=False):
+    """Options for the grid marks."""
+
+    anchor: L["bottom", "left", "right", "top"] | ParamRef
+    """The side of the frame on which to place the axis: *top* or *bottom* for horizontal axes (axisX and axisFx) and their associated vertical grids (gridX and gridFx), or *left* or *right* for vertical axes (axisY and axisFY) and their associated horizontal grids (gridY and gridFy).
+
+    The default **anchor** depends on the associated scale:
+
+    - *x* - *bottom*
+    - *y* - *left*
+    - *fx* - *top* if there is a *bottom* *x* axis, and otherwise *bottom*
+    - *fy* - *right* if there is a *left* *y* axis, and otherwise *right*
+
+    For grids, the **anchor** also affects the extent of grid lines when the opposite dimension is specified (**x** for gridY and **y** for gridX).
+    """
+
+
+class _InsetOptions(_Inset, _InsetLeftRight, _InsetTopBottom):
+    """Options for insetting rectangular shapes."""
 
 
 class ChannelDomainSort(TypedDict, total=False, closed=True):
@@ -621,37 +633,46 @@ class ChannelDomainSort(TypedDict, total=False, closed=True):
     y: ChannelDomainValueSpec
 
 
-class AreaX1X2(TypedDict, total=False):
-    x1: ChannelValueSpec
-    """The required primary (starting, often left) horizontal position channel, representing the area's baseline, typically bound to the *x* scale. For areaX, setting this option disables the implicit stackX transform."""
-    x2: ChannelValueSpec
-    """The optional secondary (ending, often right) horizontal position channel, representing the area's topline, typically bound to the *x* scale; if not specified, **x1** is used. For areaX, setting this option disables the implicit stackX transform."""
+ChannelValueSpec = TypeAliasType("ChannelValueSpec", ChannelValue | ChannelValueSpec1)
+"""When specifying a mark channel's value, you can provide a {value, scale} object to override the scale that would normally be associated with the channel."""
+SortOrder = TypeAliasType("SortOrder", ChannelValue | SortOrder1 | SortOrder2)
+"""How to order values; one of:
 
-
-class AreaXY(TypedDict, total=False):
-    y: ChannelValueSpec
-    """The vertical position channel, typically bound to the *y* scale; defaults to the zero-based index of the data [0, 1, 2, …]."""
-
-
-class AreaY1Y2(TypedDict, total=False):
-    y1: ChannelValueSpec
-    """The required primary (starting, often bottom) vertical position channel, representing the area's baseline, typically bound to the *y* scale. For areaY, setting this option disables the implicit stackY transform."""
-    y2: ChannelValueSpec
-    """The optional secondary (ending, often top) vertical position channel, representing the area's topline, typically bound to the *y* scale; if not specified, **y1** is used. For areaY, setting this option disables the implicit stackY transform."""
-
-
-class AreaYX(TypedDict, total=False):
-    x: ChannelValueSpec
-    """The horizontal position channel, typically bound to the *x* scale; defaults to the zero-based index of the data [0, 1, 2, …]."""
-
-
+- a function for comparing data, returning a signed number
+- a channel value definition for sorting given values in ascending order
+- a {value, order} object for sorting given values
+- a {channel, order} object for sorting the named channel's values"""
 ChannelValueIntervalSpec = TypeAliasType(
     "ChannelValueIntervalSpec", ChannelValueIntervalSpec1 | ChannelValueSpec
 )
 """In some contexts, when specifying a mark channel's value, you can provide a {value, interval} object to specify an associated interval."""
 
 
-class DotSymbol(TypedDict, total=False):
+class _AreaX1X2(TypedDict, total=False):
+    x1: ChannelValueSpec
+    """The required primary (starting, often left) horizontal position channel, representing the area's baseline, typically bound to the *x* scale. For areaX, setting this option disables the implicit stackX transform."""
+    x2: ChannelValueSpec
+    """The optional secondary (ending, often right) horizontal position channel, representing the area's topline, typically bound to the *x* scale; if not specified, **x1** is used. For areaX, setting this option disables the implicit stackX transform."""
+
+
+class _AreaXY(TypedDict, total=False):
+    y: ChannelValueSpec
+    """The vertical position channel, typically bound to the *y* scale; defaults to the zero-based index of the data [0, 1, 2, …]."""
+
+
+class _AreaY1Y2(TypedDict, total=False):
+    y1: ChannelValueSpec
+    """The required primary (starting, often bottom) vertical position channel, representing the area's baseline, typically bound to the *y* scale. For areaY, setting this option disables the implicit stackY transform."""
+    y2: ChannelValueSpec
+    """The optional secondary (ending, often top) vertical position channel, representing the area's topline, typically bound to the *y* scale; if not specified, **y1** is used. For areaY, setting this option disables the implicit stackY transform."""
+
+
+class _AreaYX(TypedDict, total=False):
+    x: ChannelValueSpec
+    """The horizontal position channel, typically bound to the *x* scale; defaults to the zero-based index of the data [0, 1, 2, …]."""
+
+
+class _DotSymbol(TypedDict, total=False):
     symbol: ChannelValueSpec | ParamRef | SymbolType
     """The categorical symbol; either a channel or a constant. A constant symbol can be specified by a valid symbol name such as *star*, or a symbol object (implementing the draw method); otherwise it is interpreted as a channel. Defaults to *circle* for the **dot** mark, and *hexagon* for the
     **hexagon** mark.
@@ -660,17 +681,17 @@ class DotSymbol(TypedDict, total=False):
     """
 
 
-class DotXX(TypedDict, total=False):
+class _DotXX(TypedDict, total=False):
     x: ChannelValueSpec
     """The horizontal position channel specifying the dot's center, typically bound to the *x* scale."""
 
 
-class DotYY(TypedDict, total=False):
+class _DotYY(TypedDict, total=False):
     y: ChannelValueSpec
     """The vertical position channel specifying the dot's center, typically bound to the *y* scale."""
 
 
-class Grid2DOptions(TypedDict, total=False):
+class _Grid2DOptions(TypedDict, total=False):
     """Options for grid2d marks."""
 
     bandwidth: ParamRef | float
@@ -699,37 +720,37 @@ class Grid2DOptions(TypedDict, total=False):
     """The vertical position channel, typically bound to the *y* scale. Domain values are binned into a grid with *height* vertical bins."""
 
 
-class LineXX(TypedDict, total=False):
+class _LineXX(TypedDict, total=False):
     x: ChannelValueSpec
     """The required horizontal position channel, typically bound to the *x* scale."""
 
 
-class LineXY(TypedDict, total=False):
+class _LineXY(TypedDict, total=False):
     y: ChannelValueSpec
     """The vertical position channel, typically bound to the *y* scale; defaults to the zero-based index of the data [0, 1, 2, …]."""
 
 
-class LineYX(TypedDict, total=False):
+class _LineYX(TypedDict, total=False):
     x: ChannelValueSpec
     """The horizontal position channel, typically bound to the *x* scale; defaults to the zero-based index of the data [0, 1, 2, …]."""
 
 
-class LineYY(TypedDict, total=False):
+class _LineYY(TypedDict, total=False):
     y: ChannelValueSpec
     """The required vertical position channel, typically bound to the *y* scale."""
 
 
-class TextXX(TypedDict, total=False):
+class _TextXX(TypedDict, total=False):
     x: ChannelValueSpec
     """The horizontal position channel specifying the text's anchor point, typically bound to the *x* scale."""
 
 
-class TextYY(TypedDict, total=False):
+class _TextYY(TypedDict, total=False):
     y: ChannelValueSpec
     """The vertical position channel specifying the text's anchor point, typically bound to the *y* scale."""
 
 
-class BaseOptions(TypedDict, total=False):
+class _BaseOptions(TypedDict, total=False):
     """Shared options for all marks and tip."""
 
     aria_description: ParamRef | str
@@ -937,7 +958,7 @@ class BaseOptions(TypedDict, total=False):
     """
 
 
-class TipOptions(BaseOptions, TextStyles, total=False, closed=True):
+class TipOptions(_BaseOptions, _TextStyles, total=False, closed=True):
     """Options for the tip mark."""
 
     anchor: FrameAnchor | ParamRef
@@ -976,21 +997,35 @@ class TipOptions(BaseOptions, TextStyles, total=False, closed=True):
 Tip = TypeAliasType("Tip", ParamRef | TipOptions | TipPointer | bool)
 
 
-class MarkOptions(BaseOptions, total=False):
+class _MarkOptions(_BaseOptions, total=False):
     """Shared options for all marks."""
 
     tip: Tip
     """Whether to generate a tooltip for this mark, and any tip options."""
 
 
-class AreaBaseOptions(MarkOptions, StackOptions, CurveOptions, total=False):
+class Graticule(_MarkOptions, closed=True):
+    """The graticule mark."""
+
+    mark: Required[L["graticule"]]
+    """A geo mark whose *data* is a 10° global graticule. (For use with a spherical **projection** only.)"""
+
+
+class Sphere(_MarkOptions, closed=True):
+    """The sphere mark."""
+
+    mark: Required[L["sphere"]]
+    """A geo mark whose *data* is the outline of the sphere on the projection's plane. (For use with a spherical **projection** only.)"""
+
+
+class _AreaBaseOptions(_MarkOptions, _StackOptions, _CurveOptions, total=False):
     z: ChannelValue
     """An optional ordinal channel for grouping data into (possibly stacked) series to be drawn as separate areas; defaults to **fill** if a channel, or
     **stroke** if a channel.
     """
 
 
-class ArrowOptions(MarkOptions, total=False):
+class _ArrowOptions(_MarkOptions, total=False):
     """Options for the arrow mark."""
 
     bend: ParamRef | bool | float
@@ -1023,7 +1058,7 @@ class ArrowOptions(MarkOptions, total=False):
     """The ending vertical position; typically bound to the *y* scale; also sets a default for **y1**."""
 
 
-class BarOptions(MarkOptions, InsetOptions, RectCornerOptions, StackOptions, total=False):
+class _BarOptions(_MarkOptions, _InsetOptions, _RectCornerOptions, _StackOptions, total=False):
     """Options for the barX and barY marks."""
 
     interval: LiteralTimeInterval | ParamRef
@@ -1037,7 +1072,7 @@ class BarOptions(MarkOptions, InsetOptions, RectCornerOptions, StackOptions, tot
     """
 
 
-class CellOptions(MarkOptions, InsetOptions, RectCornerOptions, total=False):
+class _CellOptions(_MarkOptions, _InsetOptions, _RectCornerOptions, total=False):
     """Options for the cell mark."""
 
     x: ChannelValueSpec
@@ -1052,7 +1087,7 @@ class CellOptions(MarkOptions, InsetOptions, RectCornerOptions, total=False):
     """
 
 
-class ContourOptions(MarkOptions, Grid2DOptions, total=False):
+class _ContourOptions(_MarkOptions, _Grid2DOptions, total=False):
     thresholds: ParamRef | Sequence[float] | float
     """The number of contour thresholds to subdivide the domain into discrete level sets; defaults to 10.
 
@@ -1062,7 +1097,7 @@ class ContourOptions(MarkOptions, Grid2DOptions, total=False):
     """
 
 
-class DelaunayOptions(MarkOptions, MarkerOptions, CurveOptions, total=False):
+class _DelaunayOptions(_MarkOptions, _MarkerOptions, _CurveOptions, total=False):
     """Options for the Delaunay marks."""
 
     x: ChannelValueSpec
@@ -1073,7 +1108,7 @@ class DelaunayOptions(MarkOptions, MarkerOptions, CurveOptions, total=False):
     """An optional ordinal channel for grouping to produce multiple (possibly overlapping) triangulations."""
 
 
-class DotBaseOptions(MarkOptions, total=False):
+class _DotBaseOptions(_MarkOptions, total=False):
     frame_anchor: FrameAnchor | ParamRef
     """The frame anchor specifies defaults for **x** and **y** based on the plot's frame; it may be one of the four sides (*top*, *right*, *bottom*, *left*), one of the four corners (*top-left*, *top-right*, *bottom-right*,
     *bottom-left*), or the *middle* of the frame. For example, for dots distributed horizontally at the top of the frame:
@@ -1088,7 +1123,7 @@ class DotBaseOptions(MarkOptions, total=False):
     """An optional ordinal channel for grouping data into series."""
 
 
-class ErrorBarOptions(MarkOptions, MarkerOptions, total=False):
+class _ErrorBarOptions(_MarkOptions, _MarkerOptions, total=False):
     """Options for errorbar marks."""
 
     ci: ParamRef | float
@@ -1097,7 +1132,7 @@ class ErrorBarOptions(MarkOptions, MarkerOptions, total=False):
     """An optional ordinal channel for grouping data, producing an independent error bar for each group. If not specified, it defaults to **stroke** if a channel."""
 
 
-class FrameOptions(MarkOptions, InsetOptions, RectCornerOptions, total=False):
+class _FrameOptions(_MarkOptions, _InsetOptions, _RectCornerOptions, total=False):
     """Options for the frame decoration mark."""
 
     anchor: L["bottom", "left", "right", "top"] | ParamRef | None
@@ -1106,7 +1141,7 @@ class FrameOptions(MarkOptions, InsetOptions, RectCornerOptions, total=False):
     """
 
 
-class GeoOptions(MarkOptions, total=False):
+class _GeoOptions(_MarkOptions, total=False):
     """Options for the geo mark."""
 
     geometry: ChannelValue
@@ -1118,21 +1153,14 @@ class GeoOptions(MarkOptions, total=False):
     """
 
 
-class Graticule(MarkOptions, closed=True):
-    """The graticule mark."""
-
-    mark: Required[L["graticule"]]
-    """A geo mark whose *data* is a 10° global graticule. (For use with a spherical **projection** only.)"""
-
-
-class HexgridOptions(MarkOptions, total=False):
+class _HexgridOptions(_MarkOptions, total=False):
     """Options for the hexgrid mark."""
 
     bin_width: ParamRef | float
     """The distance between centers of neighboring hexagons, in pixels; defaults to 20. Should match the **binWidth** of the hexbin mark."""
 
 
-class ImageOptions(MarkOptions, total=False):
+class _ImageOptions(_MarkOptions, total=False):
     """Options for the image mark."""
 
     cross_origin: ParamRef | str
@@ -1170,14 +1198,14 @@ class ImageOptions(MarkOptions, total=False):
     """The vertical position channel specifying the image's center; typically bound to the *y* scale."""
 
 
-class LineBaseOptions(MarkOptions, MarkerOptions, CurveAutoOptions, total=False):
+class _LineBaseOptions(_MarkOptions, _MarkerOptions, _CurveAutoOptions, total=False):
     z: ChannelValue
     """An optional ordinal channel for grouping data into (possibly stacked) series to be drawn as separate lines. If not specified, it defaults to
     **fill** if a channel, or **stroke** if a channel.
     """
 
 
-class LinkOptions(MarkOptions, MarkerOptions, CurveAutoOptions, total=False):
+class _LinkOptions(_MarkOptions, _MarkerOptions, _CurveAutoOptions, total=False):
     """Options for the link mark."""
 
     curve: Curve | L["auto"] | ParamRef
@@ -1203,7 +1231,7 @@ class LinkOptions(MarkOptions, MarkerOptions, CurveAutoOptions, total=False):
     """The ending vertical position; typically bound to the *y* scale; also sets a default for **y1**."""
 
 
-class RasterOptions(Grid2DOptions, MarkOptions, total=False):
+class _RasterOptions(_Grid2DOptions, _MarkOptions, total=False):
     """Options for the raster mark."""
 
     fill: ChannelValueSpec | ParamRef
@@ -1217,7 +1245,7 @@ class RasterOptions(Grid2DOptions, MarkOptions, total=False):
     """
 
 
-class RectBaseOptions(MarkOptions, InsetOptions, RectCornerOptions, StackOptions, total=False):
+class _RectOptions(_MarkOptions, _InsetOptions, _RectCornerOptions, _StackOptions, total=False):
     """Options for the rect mark."""
 
     interval: LiteralTimeInterval | ParamRef
@@ -1229,6 +1257,17 @@ class RectBaseOptions(MarkOptions, InsetOptions, RectCornerOptions, StackOptions
 
     Setting this option disables the implicit stack transform (stackX for rectX, or stackY for rectY).
     """
+    x: ChannelValueIntervalSpec
+    """The horizontal position (or length/width) channel, typically bound to the
+    *x* scale.
+
+    If an **interval** is specified, then **x1** and **x2** are derived from
+    **x**, representing the lower and upper bound of the containing interval, respectively. For example, for a vertical bar chart of items sold by day:
+
+    ```js Plot.rectY(sales, {x: "date", interval: "day", y2: "items"}) ```
+
+    If *x* represents ordinal values, use a bar or cell mark instead.
+    """
     x1: ChannelValueSpec
     """The required primary (starting, often left) horizontal position channel, typically bound to the *x* scale. Setting this option disables the rectX mark's implicit stackX transform.
 
@@ -1238,6 +1277,17 @@ class RectBaseOptions(MarkOptions, InsetOptions, RectCornerOptions, StackOptions
     """The required secondary (ending, often right) horizontal position channel, typically bound to the *x* scale. Setting this option disables the rectX mark's implicit stackX transform.
 
     If *x* represents ordinal values, use a bar or cell mark instead.
+    """
+    y: ChannelValueIntervalSpec
+    """The vertical position (or length/height) channel, typically bound to the
+    *y* scale.
+
+    If an **interval** is specified, then **y1** and **y2** are derived from
+    **y**, representing the lower and upper bound of the containing interval, respectively. For example, for a horizontal bar chart of items sold by day:
+
+    ```js Plot.rectX(sales, {y: "date", interval: "day", x2: "items"}) ```
+
+    If *y* represents ordinal values, use a bar or cell mark instead.
     """
     y1: ChannelValueSpec
     """The required primary (starting, often bottom) vertical position channel, typically bound to the *y* scale. Setting this option disables the rectY mark's implicit stackY transform.
@@ -1251,38 +1301,7 @@ class RectBaseOptions(MarkOptions, InsetOptions, RectCornerOptions, StackOptions
     """
 
 
-class RectYX(TypedDict, total=False):
-    x: ChannelValueIntervalSpec
-    """The horizontal position (or length/width) channel, typically bound to the
-    *x* scale.
-
-    If an **interval** is specified, then **x1** and **x2** are derived from
-    **x**, representing the lower and upper bound of the containing interval, respectively. For example, for a vertical bar chart of items sold by day:
-
-    ```js Plot.rectY(sales, {x: "date", interval: "day", y2: "items"}) ```
-
-    If *x* represents ordinal values, use a bar or cell mark instead.
-    """
-
-
-class RectXY(TypedDict, total=False):
-    y: ChannelValueIntervalSpec
-    """The vertical position (or length/height) channel, typically bound to the
-    *y* scale.
-
-    If an **interval** is specified, then **y1** and **y2** are derived from
-    **y**, representing the lower and upper bound of the containing interval, respectively. For example, for a horizontal bar chart of items sold by day:
-
-    ```js Plot.rectX(sales, {y: "date", interval: "day", x2: "items"}) ```
-
-    If *y* represents ordinal values, use a bar or cell mark instead.
-    """
-
-
-class RectOptions(RectBaseOptions, RectYX, RectXY, total=False): ...
-
-
-class RegressionOptions(MarkOptions, total=False):
+class _RegressionOptions(_MarkOptions, total=False):
     """Options for regression marks."""
 
     ci: ParamRef | float
@@ -1293,7 +1312,7 @@ class RegressionOptions(MarkOptions, total=False):
     """An optional ordinal channel for grouping data into (possibly stacked) series, producing an independent regression for each group. If not specified, it defaults to **fill** if a channel, or **stroke** if a channel."""
 
 
-class RuleXBaseOptions(MarkOptions, MarkerOptions, Inset, InsetTopBottom, total=False):
+class _RuleXBaseOptions(_MarkOptions, _MarkerOptions, _Inset, _InsetTopBottom, total=False):
     x: ChannelValueSpec
     """The horizontal position of the tick; an optional channel bound to the *x* scale. If not specified, the rule will be horizontally centered in the plot's frame."""
     y: ChannelValueIntervalSpec
@@ -1310,7 +1329,7 @@ class RuleXBaseOptions(MarkOptions, MarkerOptions, Inset, InsetTopBottom, total=
     """
 
 
-class RuleYBaseOptions(MarkOptions, MarkerOptions, Inset, InsetLeftRight, total=False):
+class _RuleYBaseOptions(_MarkOptions, _MarkerOptions, _Inset, _InsetLeftRight, total=False):
     x: ChannelValueIntervalSpec
     """Shorthand for specifying both the primary and secondary horizontal position of the tick as the bounds of the containing interval; can only be used in conjunction with the **interval** option."""
     x1: ChannelValueSpec
@@ -1327,14 +1346,7 @@ class RuleYBaseOptions(MarkOptions, MarkerOptions, Inset, InsetLeftRight, total=
     """The vertical position of the tick; an optional channel bound to the *y* scale. If not specified, the rule will be vertically centered in the plot's frame."""
 
 
-class Sphere(MarkOptions, closed=True):
-    """The sphere mark."""
-
-    mark: Required[L["sphere"]]
-    """A geo mark whose *data* is the outline of the sphere on the projection's plane. (For use with a spherical **projection** only.)"""
-
-
-class TextBaseOptions(MarkOptions, TextStyles, total=False):
+class _TextBaseOptions(_MarkOptions, _TextStyles, total=False):
     frame_anchor: FrameAnchor | ParamRef
     """The frame anchor specifies defaults for **x** and **y**, along with
     **textAnchor** and **lineAnchor**, based on the plot's frame; it may be one of the four sides (*top*, *right*, *bottom*, *left*), one of the four corners (*top-left*, *top-right*, *bottom-right*, *bottom-left*), or the
@@ -1352,7 +1364,7 @@ class TextBaseOptions(MarkOptions, TextStyles, total=False):
     """An optional ordinal channel for grouping data into series."""
 
 
-class TickXOptions(MarkOptions, MarkerOptions, Inset, InsetTopBottom, total=False):
+class _TickXOptions(_MarkOptions, _MarkerOptions, _Inset, _InsetTopBottom, total=False):
     """Options for the tickX mark."""
 
     x: ChannelValueSpec
@@ -1364,7 +1376,7 @@ class TickXOptions(MarkOptions, MarkerOptions, Inset, InsetTopBottom, total=Fals
     """
 
 
-class TickYOptions(MarkOptions, MarkerOptions, Inset, InsetLeftRight, total=False):
+class _TickYOptions(_MarkOptions, _MarkerOptions, _Inset, _InsetLeftRight, total=False):
     """Options for the tickY mark."""
 
     x: ChannelValueSpec
@@ -1376,7 +1388,7 @@ class TickYOptions(MarkOptions, MarkerOptions, Inset, InsetLeftRight, total=Fals
     """The required vertical position of the tick; a channel typically bound to the *y* scale."""
 
 
-class VectorOptions(MarkOptions, total=False):
+class _VectorOptions(_MarkOptions, total=False):
     """Options for the vector mark."""
 
     anchor: L["end", "middle", "start"] | ParamRef
@@ -1408,11 +1420,11 @@ class VectorOptions(MarkOptions, total=False):
     """The vertical position of the vector's anchor point; an optional channel bound to the *y* scale. Default depends on the **frameAnchor**."""
 
 
-class AreaOptions(AreaBaseOptions, AreaX1X2, AreaY1Y2):
+class _AreaOptions(_AreaBaseOptions, _AreaX1X2, _AreaY1Y2):
     """Options for the area mark."""
 
 
-class AreaXOptions(AreaBaseOptions, AreaXY, AreaX1X2, total=False):
+class _AreaXOptions(_AreaBaseOptions, _AreaXY, _AreaX1X2, total=False):
     """Options for the areaX mark."""
 
     x: ChannelValueSpec
@@ -1422,7 +1434,7 @@ class AreaXOptions(AreaBaseOptions, AreaXY, AreaX1X2, total=False):
     """
 
 
-class AreaYOptions(AreaBaseOptions, AreaYX, AreaY1Y2, total=False):
+class _AreaYOptions(_AreaBaseOptions, _AreaYX, _AreaY1Y2, total=False):
     """Options for the areaY mark."""
 
     y: ChannelValueSpec
@@ -1432,28 +1444,28 @@ class AreaYOptions(AreaBaseOptions, AreaYX, AreaY1Y2, total=False):
     """
 
 
-class DensityAreaXOptions(AreaBaseOptions, AreaXY, total=False):
+class _DensityAreaXOptions(_AreaBaseOptions, _AreaXY, total=False):
     stack: ParamRef | bool
     """Flag indicating if densities should be stacked. Defaults to false."""
     type: Required[L["areaX"]]
     """The basic mark type to use to render 1D density values. Defaults to an areaX mark; lineX, dotX, and textX marks are also supported."""
 
 
-class DensityAreaYOptions(AreaBaseOptions, AreaYX, total=False):
+class _DensityAreaYOptions(_AreaBaseOptions, _AreaYX, total=False):
     stack: ParamRef | bool
     """Flag indicating if densities should be stacked. Defaults to false."""
     type: L["areaY"]
     """The basic mark type to use to render 1D density values. Defaults to an areaY mark; lineY, dot, and text marks are also supported."""
 
 
-class Arrow(MarkData, ArrowOptions, closed=True):
+class Arrow(_MarkData, _ArrowOptions, closed=True):
     """The arrow mark."""
 
     mark: Required[L["arrow"]]
     """An arrow mark, drawing (possibly swoopy) arrows connecting pairs of points."""
 
 
-class BarXOptions(BarOptions, total=False):
+class _BarXOptions(_BarOptions, total=False):
     """Options for the barX mark."""
 
     x: ChannelValueIntervalSpec
@@ -1479,7 +1491,7 @@ class BarXOptions(BarOptions, total=False):
     """
 
 
-class BarYOptions(BarOptions, total=False):
+class _BarYOptions(_BarOptions, total=False):
     """Options for the barY mark."""
 
     x: ChannelValueSpec
@@ -1505,7 +1517,7 @@ class BarYOptions(BarOptions, total=False):
     """
 
 
-class Cell(MarkData, CellOptions, closed=True):
+class Cell(_MarkData, _CellOptions, closed=True):
     """The cell mark."""
 
     mark: Required[L["cell"]]
@@ -1518,7 +1530,7 @@ class Cell(MarkData, CellOptions, closed=True):
     """
 
 
-class CellX(MarkData, CellOptions, closed=True):
+class CellX(_MarkData, _CellOptions, closed=True):
     """The cellX mark."""
 
     mark: Required[L["cellX"]]
@@ -1527,7 +1539,7 @@ class CellX(MarkData, CellOptions, closed=True):
     """
 
 
-class CellY(MarkData, CellOptions, closed=True):
+class CellY(_MarkData, _CellOptions, closed=True):
     """The cellY mark."""
 
     mark: Required[L["cellY"]]
@@ -1536,14 +1548,14 @@ class CellY(MarkData, CellOptions, closed=True):
     """
 
 
-class Contour(MarkData, ContourOptions, closed=True):
+class Contour(_MarkData, _ContourOptions, closed=True):
     """The contour mark."""
 
     mark: Required[L["contour"]]
     """A contour mark that draws isolines to delineate regions above and below a particular continuous value. It is often used to convey densities as a height field. The special column name "density" can be used to map density values to the fill or stroke options."""
 
 
-class DelaunayLink(MarkData, DelaunayOptions, closed=True):
+class DelaunayLink(_MarkData, _DelaunayOptions, closed=True):
     """The delaunayLink mark."""
 
     mark: Required[L["delaunayLink"]]
@@ -1554,7 +1566,7 @@ class DelaunayLink(MarkData, DelaunayOptions, closed=True):
     """
 
 
-class DelaunayMesh(MarkData, DelaunayOptions, closed=True):
+class DelaunayMesh(_MarkData, _DelaunayOptions, closed=True):
     """The delaunayMesh mark."""
 
     mark: Required[L["delaunayMesh"]]
@@ -1565,7 +1577,7 @@ class DelaunayMesh(MarkData, DelaunayOptions, closed=True):
     """
 
 
-class Hull(MarkData, DelaunayOptions, closed=True):
+class Hull(_MarkData, _DelaunayOptions, closed=True):
     """The hull mark."""
 
     mark: Required[L["hull"]]
@@ -1577,7 +1589,7 @@ class Hull(MarkData, DelaunayOptions, closed=True):
     """
 
 
-class Voronoi(MarkData, DelaunayOptions, closed=True):
+class Voronoi(_MarkData, _DelaunayOptions, closed=True):
     """The voronoi mark."""
 
     mark: Required[L["voronoi"]]
@@ -1587,7 +1599,7 @@ class Voronoi(MarkData, DelaunayOptions, closed=True):
     """
 
 
-class VoronoiMesh(MarkData, DelaunayOptions, closed=True):
+class VoronoiMesh(_MarkData, _DelaunayOptions, closed=True):
     """The voronoiMesh mark."""
 
     mark: Required[L["voronoiMesh"]]
@@ -1598,33 +1610,40 @@ class VoronoiMesh(MarkData, DelaunayOptions, closed=True):
     """
 
 
-class Circle(MarkData, DotBaseOptions, DotXX, DotYY, closed=True):
+class Circle(_MarkData, _DotBaseOptions, _DotXX, _DotYY, closed=True):
     """The circle mark."""
 
     mark: Required[L["circle"]]
     """Like dot, except that the **symbol** option is set to *circle*."""
 
 
-class Density2DOptions(DotBaseOptions, DotSymbol, TextStyles, Grid2DOptions, total=False):
+class Hexagon(_MarkData, _DotBaseOptions, _DotXX, _DotYY, closed=True):
+    """The hexagon mark."""
+
+    mark: Required[L["hexagon"]]
+    """Like dot, except that the **symbol** option is set to *hexagon*."""
+
+
+class _Density2DOptions(_DotBaseOptions, _DotSymbol, _TextStyles, _Grid2DOptions, total=False):
     type: L["cell", "circle", "dot", "hexagon", "text"] | ParamRef
     """The basic mark type to use to render 2D density values. Defaults to a dot mark; cell and text marks are also supported."""
 
 
-class DensityDotXOptions(DotBaseOptions, DotYY, DotSymbol):
+class _DensityDotXOptions(_DotBaseOptions, _DotYY, _DotSymbol):
     type: Required[L["dotX"]]
     """The basic mark type to use to render 1D density values. Defaults to an areaX mark; lineX, dotX, and textX marks are also supported."""
 
 
-class DensityDotYOptions(DotBaseOptions, DotXX, DotSymbol):
+class _DensityDotYOptions(_DotBaseOptions, _DotXX, _DotSymbol):
     type: Required[L["circle", "dot", "dotY", "hexagon"]]
     """The basic mark type to use to render 1D density values. Defaults to an areaY mark; lineY, dot, and text marks are also supported."""
 
 
-class DotOptions(DotBaseOptions, DotXX, DotYY, DotSymbol):
+class _DotOptions(_DotBaseOptions, _DotXX, _DotYY, _DotSymbol):
     """Options for the dot mark."""
 
 
-class DotXOptions(DotBaseOptions, DotXX, DotSymbol, total=False):
+class _DotXOptions(_DotBaseOptions, _DotXX, _DotSymbol, total=False):
     """Options for the dotX mark."""
 
     interval: LiteralTimeInterval | ParamRef
@@ -1633,7 +1652,7 @@ class DotXOptions(DotBaseOptions, DotXX, DotSymbol, total=False):
     """The vertical position of the dot's center, typically bound to the *y* scale."""
 
 
-class DotYOptions(DotBaseOptions, DotYY, DotSymbol, total=False):
+class _DotYOptions(_DotBaseOptions, _DotYY, _DotSymbol, total=False):
     """Options for the dotY mark."""
 
     interval: LiteralTimeInterval | ParamRef
@@ -1642,14 +1661,7 @@ class DotYOptions(DotBaseOptions, DotYY, DotSymbol, total=False):
     """The horizontal position of the dot's center, typically bound to the *x* scale."""
 
 
-class Hexagon(MarkData, DotBaseOptions, DotXX, DotYY, closed=True):
-    """The hexagon mark."""
-
-    mark: Required[L["hexagon"]]
-    """Like dot, except that the **symbol** option is set to *hexagon*."""
-
-
-class ErrorBarXOptions(ErrorBarOptions, total=False):
+class _ErrorBarXOptions(_ErrorBarOptions, total=False):
     """Options for the errorbarX mark."""
 
     x: Required[ChannelValueSpec]
@@ -1660,7 +1672,7 @@ class ErrorBarXOptions(ErrorBarOptions, total=False):
     """The independent variable vertical position channel, typically bound to the *y* scale; defaults to the zero-based index of the data [0, 1, 2, …]."""
 
 
-class ErrorBarYOptions(ErrorBarOptions, total=False):
+class _ErrorBarYOptions(_ErrorBarOptions, total=False):
     """Options for the errorbarY mark."""
 
     x: ChannelValueSpec
@@ -1671,14 +1683,14 @@ class ErrorBarYOptions(ErrorBarOptions, total=False):
     """
 
 
-class Frame(FrameOptions, closed=True):
+class Frame(_FrameOptions, closed=True):
     """The frame mark."""
 
     mark: Required[L["frame"]]
     """Draws a rectangle around the plot's frame, or if an **anchor** is given, a line on the given side. Useful for visual separation of facets, or in conjunction with axes and grids to fill the frame's background."""
 
 
-class Geo(MarkData, GeoOptions, closed=True):
+class Geo(_MarkData, _GeoOptions, closed=True):
     """The geo mark."""
 
     mark: Required[L["geo"]]
@@ -1690,7 +1702,7 @@ class Geo(MarkData, GeoOptions, closed=True):
     """
 
 
-class Hexgrid(HexgridOptions, closed=True):
+class Hexgrid(_HexgridOptions, closed=True):
     """The hexgrid mark."""
 
     mark: Required[L["hexgrid"]]
@@ -1701,7 +1713,7 @@ class Hexgrid(HexgridOptions, closed=True):
     """
 
 
-class Image(MarkData, ImageOptions, closed=True):
+class Image(_MarkData, _ImageOptions, closed=True):
     """The image mark."""
 
     mark: Required[L["image"]]
@@ -1711,29 +1723,29 @@ class Image(MarkData, ImageOptions, closed=True):
     """
 
 
-class DensityLineXOptions(LineBaseOptions, LineXY):
+class _DensityLineXOptions(_LineBaseOptions, _LineXY):
     type: Required[L["lineX"]]
     """The basic mark type to use to render 1D density values. Defaults to an areaX mark; lineX, dotX, and textX marks are also supported."""
 
 
-class DensityLineYOptions(LineBaseOptions, LineYX):
+class _DensityLineYOptions(_LineBaseOptions, _LineYX):
     type: Required[L["lineY"]]
     """The basic mark type to use to render 1D density values. Defaults to an areaY mark; lineY, dot, and text marks are also supported."""
 
 
-class LineOptions(LineBaseOptions, LineXX, LineYY):
+class _LineOptions(_LineBaseOptions, _LineXX, _LineYY):
     """Options for the line mark."""
 
 
-class LineXOptions(LineBaseOptions, LineXX, LineXY):
+class _LineXOptions(_LineBaseOptions, _LineXX, _LineXY):
     """Options for the lineX mark."""
 
 
-class LineYOptions(LineBaseOptions, LineYX, LineYY):
+class _LineYOptions(_LineBaseOptions, _LineYX, _LineYY):
     """Options for the lineY mark."""
 
 
-class Link(MarkData, LinkOptions, closed=True):
+class Link(_MarkData, _LinkOptions, closed=True):
     """The link mark."""
 
     mark: Required[L["link"]]
@@ -1744,14 +1756,7 @@ class Link(MarkData, LinkOptions, closed=True):
     """
 
 
-class DenseLineOptions(RasterOptions, total=False):
-    normalize: ParamRef | bool
-    """Flag to perform approximate arc length normalization of line segments to prevent artifacts due to overcounting steep lines. Defaults to `true`."""
-    z: ChannelValue
-    """A ordinal channel for grouping data into series to be drawn as separate lines."""
-
-
-class Heatmap(MarkData, RasterOptions, closed=True):
+class Heatmap(_MarkData, _RasterOptions, closed=True):
     """The heatmap mark."""
 
     mark: Required[L["heatmap"]]
@@ -1760,7 +1765,7 @@ class Heatmap(MarkData, RasterOptions, closed=True):
     """
 
 
-class Raster(MarkData, RasterOptions, closed=True):
+class Raster(_MarkData, _RasterOptions, closed=True):
     """The raster mark."""
 
     mark: Required[L["raster"]]
@@ -1772,7 +1777,7 @@ class Raster(MarkData, RasterOptions, closed=True):
     """
 
 
-class RasterTile(MarkData, RasterOptions, total=False, closed=True):
+class RasterTile(_MarkData, _RasterOptions, total=False, closed=True):
     """The rasterTile mark."""
 
     mark: Required[L["rasterTile"]]
@@ -1781,7 +1786,14 @@ class RasterTile(MarkData, RasterOptions, total=False, closed=True):
     """The coordinates of the tile origin in the **x** and **y** data domains. Defaults to [0, 0]."""
 
 
-class Rect(MarkData, RectOptions, closed=True):
+class _DenseLineOptions(_RasterOptions, total=False):
+    normalize: ParamRef | bool
+    """Flag to perform approximate arc length normalization of line segments to prevent artifacts due to overcounting steep lines. Defaults to `true`."""
+    z: ChannelValue
+    """A ordinal channel for grouping data into series to be drawn as separate lines."""
+
+
+class Rect(_MarkData, _RectOptions, closed=True):
     """The rect mark."""
 
     mark: Required[L["rect"]]
@@ -1796,7 +1808,7 @@ class Rect(MarkData, RectOptions, closed=True):
     """
 
 
-class RectXOptions(RectBaseOptions, RectXY, total=False):
+class _RectXOptions(_RectOptions, total=False):
     """Options for the rectX mark."""
 
     x: ChannelValueSpec
@@ -1807,7 +1819,7 @@ class RectXOptions(RectBaseOptions, RectXY, total=False):
     """
 
 
-class RectYOptions(RectBaseOptions, RectYX, total=False):
+class _RectYOptions(_RectOptions, total=False):
     """Options for the rectY mark."""
 
     y: ChannelValueSpec
@@ -1818,7 +1830,7 @@ class RectYOptions(RectBaseOptions, RectYX, total=False):
     """
 
 
-class RegressionYOptions(RegressionOptions, total=False):
+class _RegressionYOptions(_RegressionOptions, total=False):
     """Options for the regressionY mark."""
 
     x: ChannelValueSpec
@@ -1829,37 +1841,37 @@ class RegressionYOptions(RegressionOptions, total=False):
     """
 
 
-class GridXOptions(GridOptions, RuleXBaseOptions):
+class _GridXOptions(_GridOptions, _RuleXBaseOptions):
     """Options for the gridX and gridFx marks."""
 
 
-class RuleXOptions(RuleXBaseOptions, RuleInterval):
+class _RuleXOptions(_RuleXBaseOptions, _RuleInterval):
     """Options for the ruleX mark."""
 
 
-class GridYOptions(GridOptions, RuleYBaseOptions):
+class _GridYOptions(_GridOptions, _RuleYBaseOptions):
     """Options for the gridY and gridFy marks."""
 
 
-class RuleYOptions(RuleYBaseOptions, RuleInterval):
+class _RuleYOptions(_RuleYBaseOptions, _RuleInterval):
     """Options for the ruleY mark."""
 
 
-class DensityTextXOptions(TextBaseOptions, TextYY):
+class _DensityTextXOptions(_TextBaseOptions, _TextYY):
     type: Required[L["textX"]]
     """The basic mark type to use to render 1D density values. Defaults to an areaX mark; lineX, dotX, and textX marks are also supported."""
 
 
-class DensityTextYOptions(TextBaseOptions, TextXX):
+class _DensityTextYOptions(_TextBaseOptions, _TextXX):
     type: Required[L["text", "textY"]]
     """The basic mark type to use to render 1D density values. Defaults to an areaY mark; lineY, dot, and text marks are also supported."""
 
 
-class TextOptions(TextBaseOptions, TextXX, TextYY):
+class _TextOptions(_TextBaseOptions, _TextXX, _TextYY):
     """Options for the text mark."""
 
 
-class TextXOptions(TextBaseOptions, TextXX, total=False):
+class _TextXOptions(_TextBaseOptions, _TextXX, total=False):
     """Options for the textX mark."""
 
     interval: LiteralTimeInterval | ParamRef
@@ -1870,7 +1882,7 @@ class TextXOptions(TextBaseOptions, TextXX, total=False):
     """
 
 
-class TextYOptions(TextBaseOptions, TextYY, total=False):
+class _TextYOptions(_TextBaseOptions, _TextYY, total=False):
     """Options for the textY mark."""
 
     interval: LiteralTimeInterval
@@ -1881,7 +1893,7 @@ class TextYOptions(TextBaseOptions, TextYY, total=False):
     """
 
 
-class TickX(MarkData, TickXOptions, closed=True):
+class TickX(_MarkData, _TickXOptions, closed=True):
     """The tickX mark."""
 
     mark: Required[L["tickX"]]
@@ -1891,7 +1903,7 @@ class TickX(MarkData, TickXOptions, closed=True):
     """
 
 
-class TickY(MarkData, TickYOptions, closed=True):
+class TickY(_MarkData, _TickYOptions, closed=True):
     """The tickY mark."""
 
     mark: Required[L["tickY"]]
@@ -1901,14 +1913,14 @@ class TickY(MarkData, TickYOptions, closed=True):
     """
 
 
-class Spike(MarkData, VectorOptions, closed=True):
+class Spike(_MarkData, _VectorOptions, closed=True):
     """The spike mark."""
 
     mark: Required[L["spike"]]
     """Like vector, but with default *options* suitable for drawing a spike map."""
 
 
-class Vector(MarkData, VectorOptions, closed=True):
+class Vector(_MarkData, _VectorOptions, closed=True):
     """The vector mark."""
 
     mark: Required[L["vector"]]
@@ -1920,7 +1932,7 @@ class Vector(MarkData, VectorOptions, closed=True):
     """
 
 
-class VectorX(MarkData, VectorOptions, closed=True):
+class VectorX(_MarkData, _VectorOptions, closed=True):
     """The vectorX mark."""
 
     mark: Required[L["vectorX"]]
@@ -1929,7 +1941,7 @@ class VectorX(MarkData, VectorOptions, closed=True):
     """
 
 
-class VectorY(MarkData, VectorOptions, closed=True):
+class VectorY(_MarkData, _VectorOptions, closed=True):
     """The vectorY mark."""
 
     mark: Required[L["vectorY"]]
@@ -1938,14 +1950,14 @@ class VectorY(MarkData, VectorOptions, closed=True):
     """
 
 
-class Area(MarkData, AreaOptions, closed=True):
+class Area(_MarkData, _AreaOptions, closed=True):
     """The area mark."""
 
     mark: Required[L["area"]]
     """An area mark. The area mark is rarely used directly; it is only needed when the baseline and topline have neither *x* nor *y* values in common. Use areaY for a horizontal orientation where the baseline and topline share *x* values, or areaX for a vertical orientation where the baseline and topline share *y* values."""
 
 
-class AreaX(MarkData, AreaXOptions, closed=True):
+class AreaX(_MarkData, _AreaXOptions, closed=True):
     """The areaX mark."""
 
     mark: Required[L["areaX"]]
@@ -1961,7 +1973,7 @@ class AreaX(MarkData, AreaXOptions, closed=True):
     """
 
 
-class AreaY(MarkData, AreaYOptions, closed=True):
+class AreaY(_MarkData, _AreaYOptions, closed=True):
     """The areaY mark."""
 
     mark: Required[L["areaY"]]
@@ -1977,13 +1989,13 @@ class AreaY(MarkData, AreaYOptions, closed=True):
     """
 
 
-class DensityX1(DensityXBase, DensityAreaXOptions, closed=True): ...
+class DensityX1(_DensityXBase, _DensityAreaXOptions, closed=True): ...
 
 
-class DensityY1(DensityYBase, DensityAreaYOptions, closed=True): ...
+class DensityY1(_DensityYBase, _DensityAreaYOptions, closed=True): ...
 
 
-class BarX(MarkData, BarXOptions, closed=True):
+class BarX(_MarkData, _BarXOptions, closed=True):
     """The barX mark."""
 
     mark: Required[L["barX"]]
@@ -1998,7 +2010,7 @@ class BarX(MarkData, BarXOptions, closed=True):
     """
 
 
-class WaffleX(MarkData, BarXOptions, WaffleOptions, closed=True):
+class WaffleX(_MarkData, _BarXOptions, _WaffleOptions, closed=True):
     """The waffleX mark."""
 
     mark: Required[L["waffleX"]]
@@ -2011,7 +2023,7 @@ class WaffleX(MarkData, BarXOptions, WaffleOptions, closed=True):
     """
 
 
-class BarY(MarkData, BarYOptions, closed=True):
+class BarY(_MarkData, _BarYOptions, closed=True):
     """The barY mark."""
 
     mark: Required[L["barY"]]
@@ -2026,7 +2038,7 @@ class BarY(MarkData, BarYOptions, closed=True):
     """
 
 
-class WaffleY(MarkData, BarYOptions, WaffleOptions, closed=True):
+class WaffleY(_MarkData, _BarYOptions, _WaffleOptions, closed=True):
     """The waffleY mark."""
 
     mark: Required[L["waffleY"]]
@@ -2039,7 +2051,7 @@ class WaffleY(MarkData, BarYOptions, WaffleOptions, closed=True):
     """
 
 
-class Density(MarkData, Density2DOptions, closed=True):
+class Density(_MarkData, _Density2DOptions, closed=True):
     """The density mark for 2D densities."""
 
     mark: Required[L["density"]]
@@ -2049,13 +2061,13 @@ class Density(MarkData, Density2DOptions, closed=True):
     """
 
 
-class DensityX3(DensityXBase, DensityDotXOptions, closed=True): ...
+class DensityX3(_DensityXBase, _DensityDotXOptions, closed=True): ...
 
 
-class DensityY3(DensityYBase, DensityDotYOptions, closed=True): ...
+class DensityY3(_DensityYBase, _DensityDotYOptions, closed=True): ...
 
 
-class Dot(MarkData, DotOptions, closed=True):
+class Dot(_MarkData, _DotOptions, closed=True):
     """The dot mark."""
 
     mark: Required[L["dot"]]
@@ -2069,7 +2081,7 @@ class Dot(MarkData, DotOptions, closed=True):
     """
 
 
-class HexbinOptions(DotOptions, TextStyles, total=False):
+class _HexbinOptions(_DotOptions, _TextStyles, total=False):
     bin_width: ParamRef | float
     """The distance between centers of neighboring hexagons, in pixels; defaults to 20. If also using a hexgrid mark, use matching **binWidth** values."""
     type: L["circle", "dot", "hexagon", "text"] | ParamRef
@@ -2078,7 +2090,7 @@ class HexbinOptions(DotOptions, TextStyles, total=False):
     """How to subdivide bins. If not specified, defaults to the *fill* channel, if any, or the *stroke* channel, if any. If null, bins will not be subdivided."""
 
 
-class DotX(MarkData, DotXOptions, closed=True):
+class DotX(_MarkData, _DotXOptions, closed=True):
     """The dotX mark."""
 
     mark: Required[L["dotX"]]
@@ -2089,7 +2101,7 @@ class DotX(MarkData, DotXOptions, closed=True):
     """
 
 
-class DotY(MarkData, DotYOptions, closed=True):
+class DotY(_MarkData, _DotYOptions, closed=True):
     """The dotY mark."""
 
     mark: Required[L["dotY"]]
@@ -2100,7 +2112,7 @@ class DotY(MarkData, DotYOptions, closed=True):
     """
 
 
-class ErrorBarX(MarkData, ErrorBarXOptions, closed=True):
+class ErrorBarX(_MarkData, _ErrorBarXOptions, closed=True):
     """The errorbarX mark."""
 
     mark: Required[L["errorbarX"]]
@@ -2114,7 +2126,7 @@ class ErrorBarX(MarkData, ErrorBarXOptions, closed=True):
     """
 
 
-class ErrorBarY(MarkData, ErrorBarYOptions, closed=True):
+class ErrorBarY(_MarkData, _ErrorBarYOptions, closed=True):
     """The errorbarY mark."""
 
     mark: Required[L["errorbarY"]]
@@ -2128,13 +2140,13 @@ class ErrorBarY(MarkData, ErrorBarYOptions, closed=True):
     """
 
 
-class DensityX2(DensityXBase, DensityLineXOptions, closed=True): ...
+class DensityX2(_DensityXBase, _DensityLineXOptions, closed=True): ...
 
 
-class DensityY2(DensityYBase, DensityLineYOptions, closed=True): ...
+class DensityY2(_DensityYBase, _DensityLineYOptions, closed=True): ...
 
 
-class Line(MarkData, LineOptions, closed=True):
+class Line(_MarkData, _LineOptions, closed=True):
     """The line mark."""
 
     mark: Required[L["line"]]
@@ -2149,42 +2161,42 @@ class Line(MarkData, LineOptions, closed=True):
     """
 
 
-class LineX(MarkData, LineXOptions, closed=True):
+class LineX(_MarkData, _LineXOptions, closed=True):
     """The lineX mark."""
 
     mark: Required[L["lineX"]]
     """Like line, except that **x** defaults to the identity function assuming that *data* = [*x₀*, *x₁*, *x₂*, …] and **y** defaults to the zero-based index [0, 1, 2, …]."""
 
 
-class LineY(MarkData, LineYOptions, closed=True):
+class LineY(_MarkData, _LineYOptions, closed=True):
     """The lineY mark."""
 
     mark: Required[L["lineY"]]
     """Like line, except **y** defaults to the identity function and assumes that *data* = [*y₀*, *y₁*, *y₂*, …] and **x** defaults to the zero-based index [0, 1, 2, …]."""
 
 
-class DenseLine(MarkData, DenseLineOptions, closed=True):
+class DenseLine(_MarkData, _DenseLineOptions, closed=True):
     """The denseLine mark."""
 
     mark: Required[L["denseLine"]]
     """A denseLine mark that plots line densities rather than point densities. The mark forms a binned raster grid and "draws" straight lines into it. To avoid over-weighting steep lines, by default each drawn series is normalized on a per-column basis to approximate arc length normalization. The values for each series are aggregated to form the line density, which is then drawn as an image similar to the raster mark."""
 
 
-class RectX(MarkData, RectXOptions, closed=True):
+class RectX(_MarkData, _RectXOptions, closed=True):
     """The rectX mark."""
 
     mark: Required[L["rectX"]]
     """Like rect, but if neither **x1** nor **x2** is specified, an implicit stackX transform is applied to **x**, and if **x** is not specified, it defaults to the identity function, assuming that *data* is an array of numbers [*x₀*, *x₁*, *x₂*, …]."""
 
 
-class RectY(MarkData, RectYOptions, closed=True):
+class RectY(_MarkData, _RectYOptions, closed=True):
     """The rectY mark."""
 
     mark: Required[L["rectY"]]
     """Like rect, but if neither **y1** nor **y2** is specified, apply an implicit stackY transform is applied to **y**, and if **y** is not specified, it defaults to the identity function, assuming that *data* is an array of numbers [*y₀*, *y₁*, *y₂*, …]."""
 
 
-class RegressionY(MarkData, RegressionYOptions, closed=True):
+class RegressionY(_MarkData, _RegressionYOptions, closed=True):
     """The regressionY mark."""
 
     mark: Required[L["regressionY"]]
@@ -2199,14 +2211,14 @@ class RegressionY(MarkData, RegressionYOptions, closed=True):
     """
 
 
-class GridFx(GridXOptions, closed=True):
+class GridFx(_GridXOptions, closed=True):
     """The gridFx mark."""
 
     mark: Required[L["gridFx"]]
     """A horizontally-positioned ruleX mark (a vertical line, |) that renders a grid for the *fx* scale. The data defaults to the *fx* scale's domain; if desired, use the **ticks** option."""
 
 
-class GridX(GridXOptions, closed=True):
+class GridX(_GridXOptions, closed=True):
     """The gridX mark."""
 
     mark: Required[L["gridX"]]
@@ -2215,7 +2227,7 @@ class GridX(GridXOptions, closed=True):
     """
 
 
-class RuleX(MarkDataOptional, RuleXOptions, closed=True):
+class RuleX(_MarkDataOptional, _RuleXOptions, closed=True):
     """The ruleX mark."""
 
     mark: Required[L["ruleX"]]
@@ -2226,14 +2238,14 @@ class RuleX(MarkDataOptional, RuleXOptions, closed=True):
     """
 
 
-class GridFy(GridYOptions, closed=True):
+class GridFy(_GridYOptions, closed=True):
     """The gridFy mark."""
 
     mark: Required[L["gridFy"]]
     """A vertically-positioned ruleY mark (a horizontal line, —) that renders a grid for the *fy* scale. The data defaults to the *fy* scale's domain; if desired, use the **ticks** option."""
 
 
-class GridY(GridYOptions, closed=True):
+class GridY(_GridYOptions, closed=True):
     """The gridY mark."""
 
     mark: Required[L["gridY"]]
@@ -2242,7 +2254,7 @@ class GridY(GridYOptions, closed=True):
     """
 
 
-class RuleY(MarkDataOptional, RuleYOptions, closed=True):
+class RuleY(_MarkDataOptional, _RuleYOptions, closed=True):
     """The ruleY mark."""
 
     mark: Required[L["ruleY"]]
@@ -2253,17 +2265,13 @@ class RuleY(MarkDataOptional, RuleYOptions, closed=True):
     """
 
 
-class DensityX4(DensityXBase, DensityTextXOptions, closed=True): ...
+class DensityX4(_DensityXBase, _DensityTextXOptions, closed=True): ...
 
 
-class DensityY4(DensityYBase, DensityTextYOptions, closed=True): ...
+class DensityY4(_DensityYBase, _DensityTextYOptions, closed=True): ...
 
 
-class AxisOptions(GridOptions, TextOptions, AxisScaleOptions):
-    """Options for the axis marks."""
-
-
-class Text(MarkDataOptional, TextOptions, closed=True):
+class Text(_MarkDataOptional, _TextOptions, closed=True):
     """The text mark."""
 
     mark: Required[L["text"]]
@@ -2275,7 +2283,11 @@ class Text(MarkDataOptional, TextOptions, closed=True):
     """
 
 
-class TextX(MarkDataOptional, TextXOptions, closed=True):
+class _AxisOptions(_GridOptions, _TextOptions, _AxisScaleOptions):
+    """Options for the axis marks."""
+
+
+class TextX(_MarkDataOptional, _TextXOptions, closed=True):
     """The textX mark."""
 
     mark: Required[L["textX"]]
@@ -2285,7 +2297,7 @@ class TextX(MarkDataOptional, TextXOptions, closed=True):
     """
 
 
-class TextY(MarkDataOptional, TextYOptions, closed=True):
+class TextY(_MarkDataOptional, _TextYOptions, closed=True):
     """The textY mark."""
 
     mark: Required[L["textY"]]
@@ -2295,22 +2307,28 @@ class TextY(MarkDataOptional, TextYOptions, closed=True):
     """
 
 
-class Hexbin(MarkData, HexbinOptions, closed=True):
+class Hexbin(_MarkData, _HexbinOptions, closed=True):
     """The hexbin mark."""
 
     mark: Required[L["hexbin"]]
     """A hexbin mark that bins **x** and **y** data into a hexagonal grid and visualizes aggregate functions per bin (e.g., count for binned density). Aggregate functions can be used for fill, stroke, or r (radius) options."""
 
 
-class AxisXOptions(AxisOptions, TickXOptions):
+DensityX = TypeAliasType("DensityX", DensityX1 | DensityX2 | DensityX3 | DensityX4)
+"""The densityX mark."""
+DensityY = TypeAliasType("DensityY", DensityY1 | DensityY2 | DensityY3 | DensityY4)
+"""The densityY mark."""
+
+
+class _AxisXOptions(_AxisOptions, _TickXOptions):
     """Options for the axisX and axisFx marks."""
 
 
-class AxisYOptions(AxisOptions, TickYOptions):
+class _AxisYOptions(_AxisOptions, _TickYOptions):
     """Options for the axisY and axisFy marks."""
 
 
-class AxisFx(AxisXOptions, closed=True):
+class AxisFx(_AxisXOptions, closed=True):
     """The axisFx mark."""
 
     mark: Required[L["axisFx"]]
@@ -2329,7 +2347,7 @@ class AxisFx(AxisXOptions, closed=True):
     """
 
 
-class AxisX(AxisXOptions, closed=True):
+class AxisX(_AxisXOptions, closed=True):
     """The axisX mark."""
 
     mark: Required[L["axisX"]]
@@ -2349,7 +2367,7 @@ class AxisX(AxisXOptions, closed=True):
     """
 
 
-class AxisFy(AxisYOptions, closed=True):
+class AxisFy(_AxisYOptions, closed=True):
     """The axisFy mark."""
 
     mark: Required[L["axisFy"]]
@@ -2367,7 +2385,7 @@ class AxisFy(AxisYOptions, closed=True):
     """
 
 
-class AxisY(AxisYOptions, closed=True):
+class AxisY(_AxisYOptions, closed=True):
     """The axisY mark."""
 
     mark: Required[L["axisY"]]
@@ -2406,14 +2424,8 @@ PlotMark = TypeAliasType(
     | DelaunayMesh
     | DenseLine
     | Density
-    | DensityX1
-    | DensityX2
-    | DensityX3
-    | DensityX4
-    | DensityY1
-    | DensityY2
-    | DensityY3
-    | DensityY4
+    | DensityX
+    | DensityY
     | Dot
     | DotX
     | DotY
@@ -2464,36 +2476,19 @@ PlotMark = TypeAliasType(
 
 __all__ = (
     "Area",
-    "AreaBaseOptions",
-    "AreaOptions",
     "AreaX",
-    "AreaX1X2",
-    "AreaXOptions",
-    "AreaXY",
     "AreaY",
-    "AreaY1Y2",
-    "AreaYOptions",
-    "AreaYX",
     "Arrow",
-    "ArrowOptions",
     "AxisFx",
     "AxisFy",
-    "AxisOptions",
-    "AxisScaleOptions",
     "AxisX",
-    "AxisXOptions",
     "AxisY",
-    "AxisYOptions",
-    "BarOptions",
     "BarX",
-    "BarXOptions",
     "BarY",
-    "BarYOptions",
-    "BaseOptions",
     "Cell",
-    "CellOptions",
     "CellX",
     "CellY",
+    "ChannelDomainOptions",
     "ChannelDomainSort",
     "ChannelDomainValueSpec",
     "ChannelDomainValueSpec1",
@@ -2504,146 +2499,70 @@ __all__ = (
     "ChannelValueSpec1",
     "Circle",
     "Contour",
-    "ContourOptions",
-    "CurveAutoOptions",
-    "CurveOptions",
     "DelaunayLink",
     "DelaunayMesh",
-    "DelaunayOptions",
     "DenseLine",
-    "DenseLineOptions",
     "Density",
-    "Density1DOptions",
-    "Density2DOptions",
-    "DensityAreaXOptions",
-    "DensityAreaYOptions",
-    "DensityDotXOptions",
-    "DensityDotYOptions",
-    "DensityLineXOptions",
-    "DensityLineYOptions",
-    "DensityTextXOptions",
-    "DensityTextYOptions",
+    "DensityX",
     "DensityX1",
     "DensityX2",
     "DensityX3",
     "DensityX4",
-    "DensityXBase",
+    "DensityY",
     "DensityY1",
     "DensityY2",
     "DensityY3",
     "DensityY4",
-    "DensityYBase",
     "Dot",
-    "DotBaseOptions",
-    "DotOptions",
-    "DotSymbol",
     "DotX",
-    "DotXOptions",
-    "DotXX",
     "DotY",
-    "DotYOptions",
-    "DotYY",
-    "ErrorBarOptions",
     "ErrorBarX",
-    "ErrorBarXOptions",
     "ErrorBarY",
-    "ErrorBarYOptions",
     "Frame",
-    "FrameOptions",
     "Geo",
-    "GeoOptions",
     "Graticule",
-    "Grid2DOptions",
     "GridFx",
     "GridFy",
-    "GridOptions",
-    "GridScaleOptions",
     "GridX",
-    "GridXOptions",
     "GridY",
-    "GridYOptions",
     "Heatmap",
     "Hexagon",
     "Hexbin",
-    "HexbinOptions",
     "Hexgrid",
-    "HexgridOptions",
     "Hull",
     "Image",
-    "ImageOptions",
-    "Inset",
-    "InsetLeftRight",
-    "InsetOptions",
-    "InsetTopBottom",
     "Line",
-    "LineBaseOptions",
-    "LineOptions",
     "LineX",
-    "LineXOptions",
-    "LineXX",
-    "LineXY",
     "LineY",
-    "LineYOptions",
-    "LineYX",
-    "LineYY",
     "Link",
-    "LinkOptions",
-    "MarkData",
-    "MarkDataOptional",
-    "MarkOptions",
     "Marker",
-    "MarkerOptions",
     "PlotMark",
     "Raster",
-    "RasterOptions",
     "RasterTile",
     "Rect",
-    "RectCornerOptions",
-    "RectOptions",
     "RectX",
-    "RectXOptions",
     "RectY",
-    "RectYOptions",
-    "RegressionOptions",
     "RegressionY",
-    "RegressionYOptions",
-    "RuleInterval",
     "RuleX",
-    "RuleXBaseOptions",
-    "RuleXOptions",
     "RuleY",
-    "RuleYBaseOptions",
-    "RuleYOptions",
     "SortOrder",
     "SortOrder1",
     "SortOrder2",
     "Sphere",
     "Spike",
-    "StackOptions",
     "Text",
-    "TextBaseOptions",
-    "TextOptions",
-    "TextStyles",
     "TextX",
-    "TextXOptions",
-    "TextXX",
     "TextY",
-    "TextYOptions",
-    "TextYY",
     "TickX",
-    "TickXOptions",
     "TickY",
-    "TickYOptions",
     "Tip",
     "TipFormat",
     "TipOptions",
     "Vector",
-    "VectorOptions",
     "VectorX",
     "VectorY",
     "Voronoi",
     "VoronoiMesh",
-    "WaffleOptions",
     "WaffleX",
     "WaffleY",
 )

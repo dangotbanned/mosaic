@@ -100,7 +100,12 @@ scope.ref_follow_depth         = 2
 action                         = "new-tree"
 id                             = "transform"
 scope.include.id               = ["mosaic"]
-scope.include.definition.names = ["Transform", "IntervalTransform", "WindowOptions", "FrameExclude"]
+scope.include.definition.names = [
+  "Transform",
+  "IntervalTransform",
+  "_WindowOptions",
+  "FrameExclude"
+]
 scope.over                     = "descendants"
 # TODO @dangotbanned: Consider lowering this?
 # `TransformField`, `SQLExpression` are already in other modules
@@ -110,7 +115,7 @@ scope.ref_follow_depth         = 10
 action                         = "new-tree"
 id                             = "data"
 scope.include.id               = ["mosaic"]
-scope.include.definition.names = ["DataDefinition", "Data", "DataBaseOptions", "JSONValue"]
+scope.include.definition.names = ["DataDefinition", "Data", "_DataBaseOptions", "JSONValue"]
 scope.over                     = "descendants"
 scope.ref_follow_depth         = 3
 
@@ -144,11 +149,12 @@ scope.include.id               = ["mosaic"]
 scope.include.definition.names = [
   "PlotMark",
   "ChannelDomainSort",
+  "ChannelDomainOptions",
   "SortOrder",
-  "BaseOptions",
-  "MarkOptions",
+  "_BaseOptions",
+  "_MarkOptions",
   "ChannelValueIntervalSpec",
-  "MarkerOptions",
+  "_MarkerOptions",
   "TipOptions",
   "DensityX",
   "DensityY"
@@ -209,7 +215,7 @@ overrides                      = { as = "bind", for = "plot" }
 [[convert.to_mlir.actions]]
 action                         = "rename-fields"
 scope.include.id               = ["transform"]
-scope.include.definition.names = ["WindowOptions"]
+scope.include.definition.names = ["_WindowOptions"]
 overrides                      = { orderby = "order_by", partitionby = "partition_by" }
 
 [[convert.to_mlir.actions]]

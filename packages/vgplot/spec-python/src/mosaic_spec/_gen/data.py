@@ -12,7 +12,7 @@ JSONValue = TypeAliasType(
 )
 
 
-class DataBaseOptions(TypedDict, total=False):
+class _DataBaseOptions(TypedDict, total=False):
     replace: bool
     """Flag (default `true`) to replace an existing table of the same name. If `false`, creating a new table with an existing name raises an error."""
     select: Sequence[str]
@@ -31,7 +31,7 @@ DataArray = TypeAliasType("DataArray", Sequence[Mapping[str, JSONValue]])
 """An inline array of data objects to treat as JSON data."""
 
 
-class DataCSV(DataBaseOptions, total=False, closed=True):
+class DataCSV(_DataBaseOptions, total=False, closed=True):
     """A data definition that loads a csv file."""
 
     delimiter: str
@@ -52,14 +52,14 @@ class DataCSV(DataBaseOptions, total=False, closed=True):
     """
 
 
-class DataFile(DataBaseOptions, closed=True):
+class DataFile(_DataBaseOptions, closed=True):
     """A data definition that loads an external data file."""
 
     file: Required[str]
     """The data file to load. If no type option is provided, the file suffix must be one of `.csv`, `.json`, or `.parquet`."""
 
 
-class DataJSON(DataBaseOptions, closed=True):
+class DataJSON(_DataBaseOptions, closed=True):
     file: Required[str]
     """The file path for the dataset to load."""
     type: Required[L["json"]]
@@ -74,7 +74,7 @@ class DataJSON(DataBaseOptions, closed=True):
     """
 
 
-class DataJSONObjects(DataBaseOptions, total=False, closed=True):
+class DataJSONObjects(_DataBaseOptions, total=False, closed=True):
     data: Required[Sequence[Mapping[str, JSONValue]]]
     """An array of inline objects in JSON-style format."""
     type: L["json"]
@@ -89,7 +89,7 @@ class DataJSONObjects(DataBaseOptions, total=False, closed=True):
     """
 
 
-class DataParquet(DataBaseOptions, closed=True):
+class DataParquet(_DataBaseOptions, closed=True):
     """A data definition that loads a parquet file."""
 
     file: Required[str]
@@ -106,7 +106,7 @@ class DataParquet(DataBaseOptions, closed=True):
     """
 
 
-class DataSpatial(DataBaseOptions, total=False, closed=True):
+class DataSpatial(_DataBaseOptions, total=False, closed=True):
     """A data definition that loads a supported spatial data file format."""
 
     file: Required[str]
@@ -128,7 +128,7 @@ class DataSpatial(DataBaseOptions, total=False, closed=True):
     """
 
 
-class DataTable(DataBaseOptions, closed=True):
+class DataTable(_DataBaseOptions, closed=True):
     """A data definition that queries an existing table."""
 
     query: Required[str]
@@ -164,7 +164,6 @@ Data = TypeAliasType("Data", Mapping[str, DataDefinition])
 __all__ = (
     "Data",
     "DataArray",
-    "DataBaseOptions",
     "DataCSV",
     "DataDefinition",
     "DataFile",

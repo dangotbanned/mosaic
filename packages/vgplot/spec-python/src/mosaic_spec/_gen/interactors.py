@@ -49,7 +49,7 @@ class Highlight(TypedDict, total=False, closed=True):
     """The stroke opacity of deemphasized marks. By default the stroke opacity is unchanged."""
 
 
-class NearestOptions(TypedDict, total=False):
+class _NearestOptions(TypedDict, total=False):
     """Options for nearest interactors."""
 
     bind: Required[ParamRef]
@@ -62,7 +62,7 @@ class NearestOptions(TypedDict, total=False):
     """The maximum radius of a nearest selection (default 40). Marks with (x, y) coordinates outside this radius will not be selected as nearest points."""
 
 
-class PanZoomOptions(TypedDict, total=False):
+class _PanZoomOptions(TypedDict, total=False):
     """Options for pan/zoom interactors."""
 
     x: ParamRef
@@ -75,7 +75,7 @@ class PanZoomOptions(TypedDict, total=False):
     """The name of the field (database column) over which the `y`-component of the pan/zoom interval should be defined. If unspecified, the `y` channel field of the first valid prior mark definition is used."""
 
 
-class ToggleOptions(TypedDict, total=False):
+class _ToggleOptions(TypedDict, total=False):
     """Options for toggle interactors."""
 
     bind: Required[ParamRef]
@@ -84,7 +84,7 @@ class ToggleOptions(TypedDict, total=False):
     """A flag indicating if peer (sibling) marks are excluded when cross-filtering (default `true`). If set, peer marks will not be filtered by this interactor's selection in cross-filtering setups."""
 
 
-class Interval1DOptions(TypedDict, total=False):
+class _Interval1DOptions(TypedDict, total=False):
     """Options for 1D interval interactors."""
 
     bind: Required[ParamRef]
@@ -99,7 +99,7 @@ class Interval1DOptions(TypedDict, total=False):
     """The size of an interactive pixel (default `1`). Larger pixel sizes reduce the brush resolution, which can reduce the size of pre-aggregated materialized views."""
 
 
-class Interval2DOptions(TypedDict, total=False):
+class _Interval2DOptions(TypedDict, total=False):
     """Options for 2D interval interactors."""
 
     bind: Required[ParamRef]
@@ -116,7 +116,7 @@ class Interval2DOptions(TypedDict, total=False):
     """The name of the field (database column) over which the `y`-component of the interval selection should be defined. If unspecified, the `y` channel field of the first valid prior mark definition is used."""
 
 
-class RegionOptions(TypedDict, total=False):
+class _RegionOptions(TypedDict, total=False):
     """Options for region interactors."""
 
     bind: Required[ParamRef]
@@ -129,70 +129,70 @@ class RegionOptions(TypedDict, total=False):
     """A flag indicating if peer (sibling) marks are excluded when cross-filtering (default `true`). If set, peer marks will not be filtered by this interactor's selection in cross-filtering setups."""
 
 
-class Nearest(NearestOptions, closed=True):
+class Nearest(_NearestOptions, closed=True):
     """A nearest interactor."""
 
     select: Required[L["nearest"]]
     """Select values from the mark closest to the pointer."""
 
 
-class NearestX(NearestOptions, closed=True):
+class NearestX(_NearestOptions, closed=True):
     """A nearestX interactor."""
 
     select: Required[L["nearestX"]]
     """Select values from the mark closest to the pointer *x* location."""
 
 
-class NearestY(NearestOptions, closed=True):
+class NearestY(_NearestOptions, closed=True):
     """A nearestY interactor."""
 
     select: Required[L["nearestY"]]
     """Select values from the mark closest to the pointer *y* location."""
 
 
-class Pan(PanZoomOptions, closed=True):
+class Pan(_PanZoomOptions, closed=True):
     """A pan interactor."""
 
     select: Required[L["pan"]]
     """Pan a plot along both the `x` and `y` scales."""
 
 
-class PanX(PanZoomOptions, closed=True):
+class PanX(_PanZoomOptions, closed=True):
     """A panX interactor."""
 
     select: Required[L["panX"]]
     """Pan a plot along the `x` scale only."""
 
 
-class PanY(PanZoomOptions, closed=True):
+class PanY(_PanZoomOptions, closed=True):
     """A panY interactor."""
 
     select: Required[L["panY"]]
     """Pan a plot along the `y` scale only."""
 
 
-class PanZoom(PanZoomOptions, closed=True):
+class PanZoom(_PanZoomOptions, closed=True):
     """A panZoom interactor."""
 
     select: Required[L["panZoom"]]
     """Pan and zoom a plot along both the `x` and `y` scales."""
 
 
-class PanZoomX(PanZoomOptions, closed=True):
+class PanZoomX(_PanZoomOptions, closed=True):
     """A panZoomX interactor."""
 
     select: Required[L["panZoomX"]]
     """Pan and zoom a plot along the `x` scale only."""
 
 
-class PanZoomY(PanZoomOptions, closed=True):
+class PanZoomY(_PanZoomOptions, closed=True):
     """A panZoomY interactor."""
 
     select: Required[L["panZoomY"]]
     """Pan and zoom a plot along the `y` scale only."""
 
 
-class Toggle(ToggleOptions, closed=True):
+class Toggle(_ToggleOptions, closed=True):
     """A toggle interactor."""
 
     channels: Required[Sequence[ChannelName | str]]
@@ -201,56 +201,56 @@ class Toggle(ToggleOptions, closed=True):
     """Select individual values."""
 
 
-class ToggleColor(ToggleOptions, closed=True):
+class ToggleColor(_ToggleOptions, closed=True):
     """A toggleColor interactor."""
 
     select: Required[L["toggleColor"]]
     """Select individual values in the `color` scale domain. Clicking or touching a mark toggles its selection status."""
 
 
-class ToggleX(ToggleOptions, closed=True):
+class ToggleX(_ToggleOptions, closed=True):
     """A toggleX interactor."""
 
     select: Required[L["toggleX"]]
     """Select individual values in the `x` scale domain. Clicking or touching a mark toggles its selection status."""
 
 
-class ToggleY(ToggleOptions, closed=True):
+class ToggleY(_ToggleOptions, closed=True):
     """A toggleY interactor."""
 
     select: Required[L["toggleY"]]
     """Select individual values in the `y` scale domain. Clicking or touching a mark toggles its selection status."""
 
 
-class ToggleZ(ToggleOptions, closed=True):
+class ToggleZ(_ToggleOptions, closed=True):
     """A toggleZ interactor."""
 
     select: Required[L["toggleZ"]]
     """Select individual values in the `z` scale domain. Clicking or touching a mark toggles its selection status."""
 
 
-class IntervalX(Interval1DOptions, closed=True):
+class IntervalX(_Interval1DOptions, closed=True):
     """An intervalX interactor."""
 
     select: Required[L["intervalX"]]
     """Select a continuous 1D interval selection over the `x` scale domain."""
 
 
-class IntervalY(Interval1DOptions, closed=True):
+class IntervalY(_Interval1DOptions, closed=True):
     """An intervalY interactor."""
 
     select: Required[L["intervalY"]]
     """Select a continuous 1D interval selection over the `y` scale domain."""
 
 
-class IntervalXY(Interval2DOptions, closed=True):
+class IntervalXY(_Interval2DOptions, closed=True):
     """An intervalXY interactor."""
 
     select: Required[L["intervalXY"]]
     """Select a continuous 2D interval selection over the `x` and `y` scale domains."""
 
 
-class Region(RegionOptions, closed=True):
+class Region(_RegionOptions, closed=True):
     """A rectangular region interactor."""
 
     select: Required[L["region"]]
@@ -285,28 +285,22 @@ PlotInteractor = TypeAliasType(
 __all__ = (
     "BrushStyles",
     "Highlight",
-    "Interval1DOptions",
-    "Interval2DOptions",
     "IntervalX",
     "IntervalXY",
     "IntervalY",
     "Nearest",
-    "NearestOptions",
     "NearestX",
     "NearestY",
     "Pan",
     "PanX",
     "PanY",
     "PanZoom",
-    "PanZoomOptions",
     "PanZoomX",
     "PanZoomY",
     "PlotInteractor",
     "Region",
-    "RegionOptions",
     "Toggle",
     "ToggleColor",
-    "ToggleOptions",
     "ToggleX",
     "ToggleY",
     "ToggleZ",

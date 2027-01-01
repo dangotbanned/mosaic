@@ -8,7 +8,7 @@ from typing import Literal as L, NewType
 from mosaic_spec._typing_compat import Required, TypeAliasType, TypedDict
 
 
-class ParamBase(TypedDict, total=False):
+class _ParamBase(TypedDict, total=False):
     """Base properties shared by Param definitions."""
 
     select: L["value"]
@@ -28,7 +28,7 @@ ParamLiteral = TypeAliasType("ParamLiteral", bool | float | str | None)
 ParamRef = NewType("ParamRef", str)
 
 
-class ParamDate(ParamBase, closed=True):
+class ParamDate(_ParamBase, closed=True):
     """A Date-valued Param definition."""
 
     date: Required[str]
@@ -60,7 +60,7 @@ class Selection(TypedDict, total=False, closed=True):
     """
 
 
-class Param(ParamBase, closed=True):
+class Param(_ParamBase, closed=True):
     """A Param definition."""
 
     value: Required[ParamValue]
@@ -75,7 +75,6 @@ Params = TypeAliasType("Params", Mapping[str, ParamDefinition])
 
 __all__ = (
     "Param",
-    "ParamBase",
     "ParamDate",
     "ParamDefinition",
     "ParamLiteral",
