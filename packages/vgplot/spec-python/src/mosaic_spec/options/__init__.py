@@ -74,8 +74,11 @@ from mosaic_spec.options.marks import (
     WaffleX,
     WaffleY,
 )
+from mosaic_spec.options.plot import Plot
+from mosaic_spec.options.transform import Aggregate, Window
 
 __all__ = (
+    "Aggregate",
     "Area",
     "AreaX",
     "AreaY",
@@ -120,6 +123,7 @@ __all__ = (
     "LineY",
     "Link",
     "Mark",
+    "Plot",
     "Raster",
     "RasterTile",
     "Rect",
@@ -142,4 +146,5 @@ __all__ = (
     "VoronoiMesh",
     "WaffleX",
     "WaffleY",
+    "Window",
 )
