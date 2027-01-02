@@ -2,10 +2,24 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from mosaic_spec import AxisY, Cell, Graticule, Voronoi
+from mosaic_spec import (
+    AxisY,
+    Cell,
+    DataCSV,
+    DataDefinition,
+    DataFile,
+    DataJSON,
+    DataJSONObjects,
+    DataParquet,
+    DataSpatial,
+    DataTable,
+    Graticule,
+    Voronoi,
+    options,
+)
 
 if TYPE_CHECKING:
-    from mosaic_spec import PlotMarkData, RectY, Sphere, options
+    from mosaic_spec import PlotMarkData, RectY, Sphere
     from mosaic_spec._typing_compat import Unpack
 
 
@@ -69,3 +83,26 @@ def test_marks_runtime_aliases() -> None:
                 "inset_right": 4,  # ty: ignore[unknown-typed-dict-constructor-key]  # pyrefly: ignore[bad-typed-dict-key]
             }  # ty: ignore[invalid-argument-type]
         )
+
+
+def test_data() -> None:
+    def good(**kwds: Unpack[options.Data]) -> tuple[DataDefinition, ...]:
+        csv = DataCSV(type="csv", file="file.csv", **kwds)
+        file = DataFile(file="file.csv", **kwds)
+        json = DataJSON(type="json", file="file.json", **kwds)
+        json_objects = DataJSONObjects(type="json", data=[], **kwds)
+        parquet = DataParquet(type="parquet", file="file.parquet", **kwds)
+        spatial = DataSpatial(type="spatial", file="file.gpkg", **kwds)
+        table = DataTable(type="table", query="FROM unnest({'a': 84, 'b': 2})", **kwds)
+        return (csv, file, json, json_objects, parquet, spatial, table)
+
+    # TODO @dangotbanned: test_data.bad
+    def bad() -> None:
+        msg = "TODO: Add negative cases for data options"
+        raise NotImplementedError(msg)
+
+    good(select=("*",), where=[], replace=False, view=False, temp=False)
+    good(**options.Data(select=["a", "b"]))
+    good()
+
+    bad()
