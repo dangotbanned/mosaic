@@ -96,13 +96,24 @@ def test_data() -> None:
         table = DataTable(type="table", query="FROM unnest({'a': 84, 'b': 2})", **kwds)
         return (csv, file, json, json_objects, parquet, spatial, table)
 
-    # TODO @dangotbanned: test_data.bad
-    def bad() -> None:
-        msg = "TODO: Add negative cases for data options"
-        raise NotImplementedError(msg)
+    def bad(**kwds: Unpack[options.Data]) -> None:
+        _csv: DataCSV = kwds  # ty: ignore[invalid-assignment] # pyrefly: ignore[bad-assignment]
+        _file: DataFile = kwds  # ty: ignore[invalid-assignment] # pyrefly: ignore[bad-assignment]
+        _json: DataJSON = kwds  # ty: ignore[invalid-assignment] # pyrefly: ignore[bad-assignment]
+        _json_objects: DataJSONObjects = kwds  # ty: ignore[invalid-assignment] # pyrefly: ignore[bad-assignment]
+        _parquet: DataParquet = kwds  # ty: ignore[invalid-assignment] # pyrefly: ignore[bad-assignment]
+        _spatial: DataSpatial = kwds  # ty: ignore[invalid-assignment] # pyrefly: ignore[bad-assignment]
+        _table: DataTable = kwds  # ty: ignore[invalid-assignment] # pyrefly: ignore[bad-assignment]
 
     good(select=("*",), where=[], replace=False, view=False, temp=False)
     good(**options.Data(select=["a", "b"]))
     good()
 
-    bad()
+    bad(
+        view=True,
+        where=iter(["`Iterator[str]` is not assignable to `Sequence[str]`"]),  # ty: ignore[invalid-argument-type] # pyrefly: ignore[bad-argument-type]
+    )
+    bad(
+        select=["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"],
+        file="not/allowed/to/pass/file/here.txt",  # ty: ignore[unknown-argument] # pyrefly: ignore[unexpected-keyword]
+    )
